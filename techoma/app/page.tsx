@@ -11,6 +11,7 @@ import { UseCaseBlock } from "@/components/ui/UseCaseBlock";
 import { EventCard } from "@/components/ui/EventCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SpotifyPlayer } from "@/components/ui/SpotifyPlayer";
+import { YouTubeEmbed } from "@/components/ui/YouTubeEmbed";
 import { site } from "@/content/site";
 import { events } from "@/content/events";
 
@@ -59,6 +60,12 @@ export default function Home() {
           {site.mission}
         </p>
       </section>
+
+      <YouTubeEmbed
+        url={site.debutRecapVideoUrl}
+        label="Debut Recap"
+        title="The TECHOMA — Debut Recap"
+      />
 
       <section className="mx-auto max-w-5xl px-6 py-16">
         <DecodeText eyebrow="002" className="mb-12 text-3xl md:text-5xl">
