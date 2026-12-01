@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Grenze_Gotisch, Inter, JetBrains_Mono } from "next/font/google";
+import { AppRuntime } from "@/components/AppRuntime";
 import { APP_NAME } from "@/lib/brand";
 import "./globals.css";
 
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </filter>
         </svg>
         {children}
+        <AppRuntime />
       </body>
     </html>
   );

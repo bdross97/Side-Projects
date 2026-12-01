@@ -1,47 +1,62 @@
 # Cut 26 (app name: Iron Penance)
 
-Private, single-user physique coaching app. 13-week cut, Dec 1 2026 to Feb 28 2027.
-Next.js (App Router) + Tailwind + Drizzle on Neon Postgres, deployed on Vercel.
+Private, single-user physique coaching app for a 13-week cut (Dec 1 2026 to Feb 28 2027).
+Next.js 16 (App Router) + Tailwind 4 + Drizzle on Neon Postgres + Vercel Blob, deployed on Vercel.
 
-## Status
+## What's in it
 
-Phase 1 of 5: scaffold, passcode auth, DB schema + migrations, plan config, read-only Today and Plan screens.
+| Screen | Path |
+| --- | --- |
+| Today: Day 1 onboarding, weigh-in, queued workout, meals at your portion level, water, supplements, steps, quick check, recovery, bedtime | `/` |
+| Workout mode: one exercise at a time, one-tap repeat sets, rest timer, swaps, skips, PRs, finish summary | `/workout/[id]` |
+| The Reckoning: Sunday check-in, tape, photos with a ghost of Week 1, next week's level | `/checkin` |
+| Evidence: weight + 7-day avg + target band, waist, e1RM, adherence heatmap, photo slider | `/progress` |
+| The Path: 13-week timeline and milestones computed from your baseline | `/path` |
+| Plan: full program, meals, rules | `/plan` |
+| Heat & Ice: sauna / plunge / contrast timer | `/timer` |
+| Settings: baseline, portion override, schedule, CSV/JSON export | `/settings` |
 
 ## Where things live
 
 | Path | What |
 | --- | --- |
-| `src/plan/` | All plan content: schedule, workouts, meals, recovery, milestones, baseline. Edit here, not in UI code. |
-| `src/engine/` | Pure functions (portion levels, plan-day resolution). Adaptive engine lands here in Phase 4. |
-| `src/lib/time.ts` | America/Denver dates with a 4:00 a.m. rollover. Weeks run Mon to Sun; Week 1 holds the Tue Dec 1 start. |
-| `src/db/schema.ts` | Drizzle schema. Migrations in `drizzle/`. |
-| `src/proxy.ts` | Auth gate on every page and API route except `/login`. |
+| `src/plan/` | All plan content. Edit here, not in UI code. |
+| `src/engine/` | Pure, unit-tested logic: portion engine (6a), session queue (6b), make-ups and swap prompts (6c), progression and e1RM (6d), recovery flags (6e), milestones, baseline dating, timer sequences. |
+| `src/server/` | DB reads/writes and the check-in runner. |
+| `src/app/api/` | JSON routes. All behind the passcode cookie. |
+| `src/lib/offline.ts` | Write queue: failed writes go to IndexedDB and replay when back online. |
+| `public/sw.js` | Service worker: cached app shell and pages for bad gym wifi. |
+| `drizzle/` | SQL migrations. Applied automatically before every build. |
 
-## Local setup
+## Env vars
+
+| Name | Where it comes from |
+| --- | --- |
+| `DATABASE_URL` | Neon integration in Vercel (automatic) |
+| `BLOB_READ_WRITE_TOKEN` | Blob store connected in Vercel (automatic) |
+| `APP_PASSCODE` | You pick it |
+| `AUTH_SECRET` | `openssl rand -base64 32` |
+| `BLOB_ACCESS` | Optional. Set to `public` only if your Blob store is public. Default is private. |
+
+## Local dev
 
 ```bash
 cd cut26
 npm install
-cp .env.example .env.local   # fill in APP_PASSCODE, AUTH_SECRET, DATABASE_URL
-npm run db:migrate           # needs DATABASE_URL
-npm run db:seed
+cp .env.example .env.local   # fill in the values
+npm run db:migrate           # migrations + seed (also runs inside `npm run build`)
 npm run dev
 ```
 
-Without `DATABASE_URL` the app still runs and shows the plan with default settings.
-Preview any day with `/?date=2027-01-11`.
-
-## Deploy (Vercel)
-
-1. New Vercel project from this repo, **Root Directory = `cut26`**.
-2. Storage tab: add Neon (Marketplace). It sets `DATABASE_URL`.
-3. Add env vars `APP_PASSCODE` and `AUTH_SECRET` (`openssl rand -base64 32`).
-4. Locally, with the Neon `DATABASE_URL` in `.env.local`: `npm run db:migrate && npm run db:seed`.
+Without `DATABASE_URL` the Today screen still renders the plan. Preview any day with `/?date=2027-01-11`.
+A local Postgres URL (`@localhost` or `@127.0.0.1`) uses a TCP driver; anything else uses Neon's HTTP driver.
 
 ## Scripts
 
-`npm test` (node test runner), `npm run typecheck`, `npm run lint`, `npm run db:generate` after schema edits.
+`npm test` (node test runner, engine + utils), `npm run typecheck`, `npm run lint`,
+`npm run db:generate` after schema edits, `npm run icons` after changing the monogram.
 
 ## Look
 
-Hardcore gig-poster theme. Tokens live in `src/app/globals.css` (`@theme`), JS copies in `src/lib/theme.ts` (chart styling, vibration patterns), themed copy in `src/lib/copy.ts`. Monogram paths in `src/lib/brand.ts`; regenerate icons with `npm run icons`.
+Hardcore gig-poster theme. Tokens in `src/app/globals.css` (`@theme`), chart and vibration values in
+`src/lib/theme.ts`, themed copy in `src/lib/copy.ts`, monogram in `src/lib/brand.ts`.

@@ -5,7 +5,6 @@ import type { PortionLevel } from "@/plan/types";
 /** Settings keys and their seed values. The DB row wins once it exists. */
 export const settingDefaults = {
   start_date: baseline.startDate,
-  phase1_end_date: baseline.phase1EndDate,
   sex: baseline.sex,
   age: baseline.age,
   height_in: baseline.heightIn,

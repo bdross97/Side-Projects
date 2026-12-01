@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
-import { Check, Flame, ScrollText, type LucideProps } from "lucide-react";
+import { Activity, Check, Flame, Route, ScrollText, Settings, type LucideProps } from "lucide-react";
 import { APP_NAME, BRAND, MONOGRAM } from "@/lib/brand";
 
 type Icon = ComponentType<LucideProps>;
@@ -87,7 +87,7 @@ export function Badge({ children, tone = "default" }: { children: ReactNode; ton
     blood: "border-blood bg-blood text-bone",
     acid: "border-acid bg-acid text-void",
   }[tone];
-  return <span className={`head inline-flex items-center border-2 px-2 py-1 text-[13px] ${cls}`}>{children}</span>;
+  return <span className={`head inline-flex items-center whitespace-nowrap border-2 px-2 py-1 text-[13px] ${cls}`}>{children}</span>;
 }
 
 /** Bone text with a red bar. Use for alerts so small text never relies on red for contrast. */
@@ -153,7 +153,10 @@ export function Why({ label = "Why", children }: { label?: string; children: Rea
 
 const NAV: { href: string; label: string; icon: Icon }[] = [
   { href: "/", label: "Today", icon: Flame },
+  { href: "/progress", label: "Progress", icon: Activity },
+  { href: "/path", label: "Path", icon: Route },
   { href: "/plan", label: "Plan", icon: ScrollText },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function BottomNav({ active }: { active: string }) {
@@ -167,7 +170,7 @@ export function BottomNav({ active }: { active: string }) {
               <Link
                 href={n.href}
                 aria-current={on ? "page" : undefined}
-                className={`head flex h-16 flex-col items-center justify-center gap-1 border-t-4 text-[15px] ${
+                className={`head flex h-16 flex-col items-center justify-center gap-1 border-t-4 text-[13px] ${
                   on ? "border-blood text-bone" : "border-transparent text-ash"
                 }`}
               >

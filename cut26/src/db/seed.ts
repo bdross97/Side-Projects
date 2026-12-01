@@ -1,22 +1,19 @@
 // Seeds settings, the exercise catalog, and the Week 1 engine state from the
 // plan config. Safe to re-run: settings you've edited in the app are kept,
 // the catalog is upserted.
-//
-//   npm run db:seed
 
-import "dotenv/config";
 import { sql } from "drizzle-orm";
 import { baseline } from "@/plan/baseline";
-import { dailyTargets } from "@/plan/schedule";
 import { exercises } from "@/plan/workouts";
 import { mondayOf } from "@/lib/time";
-import { db, schema } from "./index";
 import { settingDefaults } from "@/lib/settings";
+import { schema, type Db } from "./index";
 
-async function main() {
-  const d = db();
-
-  const settingRows = Object.entries(settingDefaults).map(([key, value]) => ({ key, value }));
+export async function seed(d: Db): Promise<string> {
+  // Null defaults stay unset; mergeSettings falls back to the config.
+  const settingRows = Object.entries(settingDefaults)
+    .filter(([, value]) => value != null)
+    .map(([key, value]) => ({ key, value }));
   await d.insert(schema.settings).values(settingRows).onConflictDoNothing();
 
   const catalogRows = Object.values(exercises).map((e) => ({
@@ -47,12 +44,5 @@ async function main() {
     })
     .onConflictDoNothing();
 
-  console.log(
-    `Seeded ${settingRows.length} settings, ${catalogRows.length} exercises, Week 1 engine state. Gym time ${dailyTargets.weekdayGymTime}.`,
-  );
+  return `Seeded ${settingRows.length} settings, ${catalogRows.length} exercises, Week 1 engine state.`;
 }
-
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});

@@ -6,13 +6,14 @@ import { dailyTargets, deloadRules, deloadWeeks, weeklySchedule } from "@/plan/s
 import { recoveryText } from "@/plan/recovery";
 import { sessionTemplates } from "@/plan/workouts";
 import type { PortionLevel, Prescription, ScheduleDay, SessionTemplate } from "@/plan/types";
-import { daysBetween, planWeek, weekdayOf, type IsoDate } from "@/lib/time";
+import { daysBetween, phase1End as phase1EndFor, planWeek, weekdayOf, type IsoDate } from "@/lib/time";
 import { cardioForLevel, mealsForLevel, type AdjustedSlot } from "./portions";
 
 export type PlanStatus = "pre_start" | "phase1" | "phase2";
 
 export interface PlanDay {
   date: IsoDate;
+  phase1End: IsoDate;
   status: PlanStatus;
   week: number;
   totalWeeks: number;
@@ -39,10 +40,10 @@ export function applyDeload(p: Prescription): Prescription {
 export function resolvePlanDay(
   date: IsoDate,
   level: PortionLevel,
-  opts: { startDate?: IsoDate; phase1EndDate?: IsoDate } = {},
+  opts: { startDate?: IsoDate; dietBreak?: boolean } = {},
 ): PlanDay {
   const startDate = opts.startDate ?? baseline.startDate;
-  const phase1End = opts.phase1EndDate ?? baseline.phase1EndDate;
+  const phase1End = phase1EndFor(startDate);
   const week = planWeek(date, startDate);
   const status: PlanStatus = date < startDate ? "pre_start" : date > phase1End ? "phase2" : "phase1";
   const isDeload = status === "phase1" && deloadWeeks.includes(week);
@@ -58,6 +59,7 @@ export function resolvePlanDay(
 
   return {
     date,
+    phase1End,
     status,
     week,
     totalWeeks: baseline.phase1Weeks,
@@ -65,7 +67,7 @@ export function resolvePlanDay(
     isDeload,
     schedule,
     session,
-    meals: mealsForLevel(level),
+    meals: mealsForLevel(level, undefined, opts.dietBreak),
     recovery: recoveryText[base.recovery],
     isSunday: wd === "sun",
     isSaturday: wd === "sat",

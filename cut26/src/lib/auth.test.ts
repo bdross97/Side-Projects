@@ -14,7 +14,8 @@ test("token round-trips", async () => {
 test("tampered signature or expiry fails", async () => {
   const t = await createToken();
   const [exp, sig] = t.split(".");
-  assert.equal(await verifyToken(`${exp}.${sig.slice(0, -1)}A`), false);
+  const flipped = sig.slice(0, -1) + (sig.endsWith("A") ? "B" : "A");
+  assert.equal(await verifyToken(`${exp}.${flipped}`), false);
   assert.equal(await verifyToken(`${Number(exp) + 1000}.${sig}`), false);
   assert.equal(await verifyToken("garbage"), false);
   assert.equal(await verifyToken(undefined), false);

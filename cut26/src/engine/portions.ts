@@ -27,9 +27,17 @@ function halveStarch(option: MealOption): MealOption {
   };
 }
 
-export function mealsForLevel(level: PortionLevel, slots: MealSlot[] = baseSlots): AdjustedSlot[] {
+export function mealsForLevel(
+  level: PortionLevel,
+  slots: MealSlot[] = baseSlots,
+  dietBreak = false,
+): AdjustedSlot[] {
   const out: AdjustedSlot[] = [];
   for (const slot of slots) {
+    if (dietBreak && slot.key === "dinner") {
+      out.push({ ...slot, adjustment: "Diet break week: add a second starch portion." });
+      continue;
+    }
     if (slot.key === "evening_snack" && level <= -1) continue;
 
     if (slot.key === "dinner" && level <= -2) {

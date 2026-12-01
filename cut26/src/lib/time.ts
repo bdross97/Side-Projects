@@ -110,3 +110,25 @@ export function formatClock(hhmm: string): string {
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
 }
+
+/** Sunday that ends plan week `week` for a given start date. */
+export function sundayOfWeek(week: number, startDate: IsoDate = baseline.startDate): IsoDate {
+  return addDays(mondayOf(startDate), (week - 1) * 7 + 6);
+}
+
+/** Last day of Phase 1: the Sunday ending Week 13. */
+export function phase1End(startDate: IsoDate = baseline.startDate): IsoDate {
+  return sundayOfWeek(baseline.phase1Weeks, startDate);
+}
+
+/** Every date from `from` to `to`, inclusive. */
+export function dateRange(from: IsoDate, to: IsoDate): IsoDate[] {
+  const out: IsoDate[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** Local hour (0 to 23) in the plan timezone. */
+export function localHour(now: Date): number {
+  return localParts(now).hour;
+}

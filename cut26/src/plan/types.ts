@@ -139,15 +139,18 @@ export interface PortionLevelDef {
 export interface Milestone {
   key: string;
   week: number | "phase2";
-  date: string; // ISO date the milestone is judged on
+  /** Only for milestones outside the 13 weeks. Others use the Sunday of `week`. */
+  fixedDate?: string;
   title: string;
   checks: MilestoneCheck[];
 }
 
 export type MilestoneCheck =
   | { kind: "text"; text: string }
+  | { kind: "baseline" }
+  | { kind: "weighins_all" }
+  | { kind: "holiday_hold"; beforeDate: string; maxGainLb: number }
   | { kind: "weight_down"; minLb: number; maxLb: number }
-  | { kind: "weight_range_from_start"; pctPerWeekMin: number; pctPerWeekMax: number }
   | { kind: "weight_absolute"; minLb: number; maxLb: number }
   | { kind: "waist_down"; minIn: number; maxIn: number }
-  | { kind: "bench"; weightLb: number | [number, number]; reps: number };
+  | { kind: "bench"; weightLb: number; reps: number };

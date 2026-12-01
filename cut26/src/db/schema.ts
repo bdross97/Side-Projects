@@ -56,6 +56,8 @@ export const sessions = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     notes: text("notes"),
+    /** The session as served: deload, reduce, make-ups, swap prompts. */
+    planJson: jsonb("plan_json"),
   },
   (t) => [index("sessions_date").on(t.date)],
 );
@@ -126,6 +128,8 @@ export const engineState = pgTable("engine_state", {
     enum: ["hold", "down", "up", "not_enough_data", "adherence_gate", "diet_break", "seed", "override"],
   }).notNull(),
   reasonText: text("reason_text").notNull(),
+  lossPct: real("loss_pct"),
+  adherencePct: real("adherence_pct"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
