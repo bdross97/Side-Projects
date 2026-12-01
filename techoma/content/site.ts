@@ -92,7 +92,11 @@ export const site = {
       index: "001",
       summary:
         "Dirt roads, trailheads, canyon pull-offs, and desert flats. If four wheels can get there, so can the sound.",
-      image: undefined,
+      image: {
+        src: "/images/rig-color-washed.jpg",
+        alt: "The TECHOMA, lifted and rack-loaded, parked above the city",
+        aspect: "3/2",
+      },
     },
     {
       slug: "urban-popups",
@@ -112,7 +116,11 @@ export const site = {
       index: "003",
       summary:
         "Backyards, afterparties, and any night that deserves more than a speaker on a table.",
-      image: undefined,
+      image: {
+        src: "/images/gallery-debut-truck.jpg",
+        alt: "The TECHOMA, parked and lit up for a night event",
+        aspect: "10/9",
+      },
     },
   ],
 
