@@ -80,7 +80,7 @@ export const site = {
 
   // Debut recap video, embedded on the homepage between the mission
   // statement and the Territory section.
-  debutRecapVideoUrl: "https://youtu.be/n-uXNb_VkpQ?si=d4PuLGDhB9KLbgWp",
+  debutRecapVideoUrl: "https://www.youtube.com/watch?v=ZSiBdykIK1c",
 
   marquee:
     "MELODIC HOUSE · MELODIC TECHNO · TECH HOUSE · HOUSE · TECHNO · PROGRESSIVE · DEEP HOUSE · AFRO HOUSE · ORGANIC HOUSE · PEAK TIME TECHNO · BASS HOUSE · MINIMAL ·",
