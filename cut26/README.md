@@ -1,4 +1,4 @@
-# Cut 26
+# Cut 26 (app name: Iron Penance)
 
 Private, single-user physique coaching app. 13-week cut, Dec 1 2026 to Feb 28 2027.
 Next.js (App Router) + Tailwind + Drizzle on Neon Postgres, deployed on Vercel.
@@ -41,3 +41,7 @@ Preview any day with `/?date=2027-01-11`.
 ## Scripts
 
 `npm test` (node test runner), `npm run typecheck`, `npm run lint`, `npm run db:generate` after schema edits.
+
+## Look
+
+Hardcore gig-poster theme. Tokens live in `src/app/globals.css` (`@theme`), JS copies in `src/lib/theme.ts` (chart styling, vibration patterns), themed copy in `src/lib/copy.ts`. Monogram paths in `src/lib/brand.ts`; regenerate icons with `npm run icons`.

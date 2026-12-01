@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
+import { Button } from "@/components/ui";
 import { login, type LoginState } from "./actions";
 
 export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, {});
   return (
-    <form action={action} className="mt-8 flex flex-col gap-4">
+    <form action={action} className="mt-6 flex flex-col gap-5">
       <input type="hidden" name="next" value={next} />
       <input
         name="passcode"
@@ -16,20 +17,16 @@ export function LoginForm({ next }: { next: string }) {
         autoFocus
         required
         aria-label="Passcode"
-        className="h-16 rounded-2xl border border-zinc-700 bg-zinc-900 px-5 text-center text-2xl tracking-[0.4em] outline-none focus:border-lime-400"
+        className="num h-18 border-2 border-edge bg-slab px-5 text-center text-[32px] tracking-[0.4em] text-bone outline-none focus:border-blood"
       />
       {state.error && (
-        <p role="alert" className="text-center text-red-400">
+        <p role="alert" className="border-l-4 border-blood pl-3 text-bone">
           {state.error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="h-14 rounded-2xl bg-lime-400 text-lg font-bold text-black disabled:opacity-50"
-      >
+      <Button type="submit" disabled={pending}>
         {pending ? "Checking..." : "Unlock"}
-      </button>
+      </Button>
     </form>
   );
 }

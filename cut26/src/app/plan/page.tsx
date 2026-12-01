@@ -1,4 +1,6 @@
-import { Badge, Card, Screen, Why } from "@/components/ui";
+import { CalendarDays, Dumbbell, Flame, Layers, ListChecks, Swords, Trophy, Utensils } from "lucide-react";
+import { Badge, Card, PageHeader, Rule, Screen, Why } from "@/components/ui";
+import { COPY } from "@/lib/copy";
 import { formatPrescription, formatProtein, formatRest } from "@/lib/format";
 import { formatClock } from "@/lib/time";
 import {
@@ -19,32 +21,32 @@ import {
   weeklySchedule,
 } from "@/plan";
 
-export const metadata = { title: "Plan | Cut 26" };
+export const metadata = { title: "Plan | Iron Penance" };
 
 const DAY_NAMES = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 
 export default function PlanPage() {
   return (
     <Screen active="/plan">
-      <h1 className="pt-2 text-3xl font-black tracking-tight">Plan</h1>
+      <PageHeader title={COPY.plan.title} sub={COPY.plan.sub} />
 
-      <Card title="Week">
-        <ul className="divide-y divide-zinc-800 text-sm">
+      <Card title="Week" icon={CalendarDays} tone="blood">
+        <ul className="divide-y-2 divide-edge text-sm">
           {Object.values(weeklySchedule).map((d) => (
             <li key={d.day} className="grid grid-cols-[3rem_1fr] gap-2 py-2">
-              <span className="font-bold">{DAY_NAMES[d.day]}</span>
+              <span className="head text-lg text-bone">{DAY_NAMES[d.day]}</span>
               <span>
-                <span className="font-semibold">{d.label}</span>
-                <span className="block text-zinc-400">{d.cardio.text}</span>
+                <span className="font-semibold text-bone">{d.label}</span>
+                <span className="block text-ash">{d.cardio.text}</span>
               </span>
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-sm text-zinc-400">
+        <p className="mt-3 text-sm text-ash">
           Weekday gym {formatClock(dailyTargets.weekdayGymTime)}. Lights out{" "}
           {formatClock(dailyTargets.lightsOut)}. {dailyTargets.steps.toLocaleString()} steps.
         </p>
-        <p className="mt-1 text-sm text-zinc-400">
+        <p className="mt-1 text-sm text-ash">
           Deload weeks {deloadWeeks.join(" and ")}. {deloadRules.text}
         </p>
       </Card>
@@ -54,24 +56,26 @@ export default function PlanPage() {
         return (
           <Card
             key={key}
-            title={`${s.name}: ${s.focus}`}
-            right={<span className="text-sm text-zinc-400">~{s.minutes} min</span>}
+            title={s.name}
+            icon={Dumbbell}
+            right={<span className="num text-sm text-ash">~{s.minutes} min</span>}
           >
-            <ol className="divide-y divide-zinc-800">
+            <p className="head -mt-1 mb-2 text-lg text-ash">{s.focus}</p>
+            <ol className="divide-y-2 divide-edge border-t-2 border-edge">
               {s.exercises.map((p, i) => {
                 const ex = exercises[p.exerciseKey];
                 return (
                   <li key={`${p.exerciseKey}-${i}`} className="py-2">
                     <div className="flex items-baseline justify-between gap-3">
-                      <span className="font-semibold">
+                      <span className="font-semibold text-bone">
                         {ex.name}
-                        {p.superset && <span className="ml-2 text-xs text-lime-400">superset</span>}
+                        {p.superset && <span className="head ml-2 text-xs text-ash">superset</span>}
                       </span>
-                      <span className="shrink-0 font-mono text-sm text-zinc-400">
+                      <span className="num shrink-0 text-sm text-ash">
                         {formatPrescription(p, ex)} · {formatRest(p.restSec)}
                       </span>
                     </div>
-                    <p className="text-sm text-zinc-400">{ex.cue}</p>
+                    <p className="text-sm text-ash">{ex.cue}</p>
                     <Why label="Muscles and swaps">
                       <p>
                         Primary: {ex.primary.join(", ").replaceAll("_", " ")}
@@ -81,7 +85,7 @@ export default function PlanPage() {
                         {ex.swaps.map((sw) => (
                           <li key={sw.key}>
                             {sw.name}
-                            {sw.sameMovement && <span className="text-lime-400"> (same history)</span>}
+                            {sw.sameMovement && <span className="text-ash"> (same history)</span>}
                           </li>
                         ))}
                       </ul>
@@ -94,12 +98,12 @@ export default function PlanPage() {
         );
       })}
 
-      <Card title="Bench milestones">
+      <Card title="Bench milestones" icon={Trophy}>
         <ul className="text-sm">
           {benchMilestones.map((m) => (
             <li key={m.label} className="flex justify-between py-1">
-              <span className="text-zinc-400">{m.label}</span>
-              <span className="font-mono">
+              <span className="text-ash">{m.label}</span>
+              <span className="num text-bone">
                 {Array.isArray(m.weightLb) ? `${m.weightLb[0]} to ${m.weightLb[1]}` : m.weightLb} x {m.reps}
               </span>
             </li>
@@ -107,67 +111,71 @@ export default function PlanPage() {
         </ul>
       </Card>
 
-      <Card title="Meal library">
+      <Rule kind="barbed" />
+
+      <Card title="Meal library" icon={Utensils}>
         {mealSlots.map((slot) => (
-          <div key={slot.key} className="border-b border-zinc-800 py-3 last:border-0">
-            <p className="font-bold">
-              {slot.name} <span className="text-sm font-normal text-zinc-500">{slot.time}</span>
+          <div key={slot.key} className="border-b-2 border-edge py-3 last:border-0">
+            <p className="head text-lg">
+              {slot.name} <span className="num text-sm text-ash">{slot.time}</span>
             </p>
             {slot.options
               .filter((o, i, arr) => arr.findIndex((x) => x.key === o.key) === i)
               .filter((o) => slot.key !== "meal2" || !["eggs_on_daves", "protein_cereal"].includes(o.key))
               .map((o) => (
                 <div key={o.key} className="mt-2 text-sm">
-                  <p className="font-medium">
+                  <p className="font-semibold text-bone">
                     {o.name}
-                    {o.proteinG ? <span className="text-zinc-500"> · {formatProtein(o.proteinG)}</span> : null}
+                    {o.proteinG ? <span className="num text-ash"> · {formatProtein(o.proteinG)}</span> : null}
                   </p>
-                  <p className="text-zinc-400">
+                  <p className="text-ash">
                     {o.portions.join(", ")}
                     {o.starchChoices && `. Plus ONE: ${o.starchChoices.join(", or ")}`}
                   </p>
-                  <p className="text-zinc-500">{o.note}</p>
+                  <p className="text-ash">{o.note}</p>
                 </div>
               ))}
-            {slot.optionsNote && <p className="mt-2 text-sm text-zinc-500">{slot.optionsNote}</p>}
+            {slot.optionsNote && <p className="mt-2 text-sm text-ash">{slot.optionsNote}</p>}
           </div>
         ))}
-        <p className="mt-2 text-sm text-zinc-400">Unlimited: {unlimitedFoods.join(", ")}.</p>
+        <p className="mt-2 text-sm text-ash">Unlimited: {unlimitedFoods.join(", ")}.</p>
       </Card>
 
-      <Card title="Portion levels">
+      <Card title="Portion levels" icon={Layers}>
         <ul className="text-sm">
           {portionLevels.map((l) => (
-            <li key={l.level} className="py-1">
-              <Badge tone={l.level === 0 ? "default" : "accent"}>{l.name}</Badge>{" "}
-              <span className="text-zinc-300">{l.summary}</span>
+            <li key={l.level} className="flex items-center gap-2 py-1.5">
+              <Badge tone={l.level === 0 ? "default" : "blood"}>{l.name}</Badge>{" "}
+              <span className="text-bone">{l.summary}</span>
             </li>
           ))}
         </ul>
       </Card>
 
-      <Card title="Sunday prep" right={<span className="text-sm text-zinc-400">{sundayPrep.minutes[0]} to {sundayPrep.minutes[1]} min</span>}>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-300">
+      <Card title="Sunday prep" icon={ListChecks} right={<span className="num text-sm text-ash">{sundayPrep.minutes[0]} to {sundayPrep.minutes[1]} min</span>}>
+        <ul className="list-[square] marker:text-blood space-y-1 pl-5 text-sm text-bone">
           {sundayPrep.items.map((i) => (
             <li key={i.key}>{i.text}</li>
           ))}
         </ul>
       </Card>
 
-      <Card title="Weekend rules">
-        <div className="space-y-3 text-sm text-zinc-300">
-          <p><span className="font-bold text-zinc-100">{weekendRules.restaurant.title}.</span> {weekendRules.restaurant.rule}</p>
-          <p><span className="font-bold text-zinc-100">{weekendRules.djNight.title}.</span> {weekendRules.djNight.rule}</p>
+      <Card title="Weekend rules" icon={Swords}>
+        <div className="space-y-3 text-sm text-bone">
+          <p><span className="font-bold text-bone">{weekendRules.restaurant.title}.</span> {weekendRules.restaurant.rule}</p>
+          <p><span className="font-bold text-bone">{weekendRules.djNight.title}.</span> {weekendRules.djNight.rule}</p>
           <p>
-            <span className="font-bold text-zinc-100">{weekendRules.postGig.title}.</span> {weekendRules.postGig.firstChoice}{" "}
+            <span className="font-bold text-bone">{weekendRules.postGig.title}.</span> {weekendRules.postGig.firstChoice}{" "}
             Drive-thru: {weekendRules.postGig.damageControl.map((d) => `${d.place}: ${d.order}`).join(". ")}.
           </p>
-          <p><span className="font-bold text-zinc-100">{weekendRules.holiday.title}.</span> {weekendRules.holiday.rule}</p>
+          <p><span className="font-bold text-bone">{weekendRules.holiday.title}.</span> {weekendRules.holiday.rule}</p>
         </div>
       </Card>
 
-      <Card title="Sauna and cold plunge">
-        <div className="space-y-2 text-sm text-zinc-300">
+      <Rule kind="slash" />
+
+      <Card title="Sauna and cold plunge" icon={Flame}>
+        <div className="space-y-2 text-sm text-bone">
           <p>{sauna.text} Usually {sauna.tempF[0]} to {sauna.tempF[1]} F.</p>
           <p>Contrast (Wed): {contrastProtocol.text}</p>
           <p>No cold plunge within 6 hours after lifting. Plunge goes on Wed, Fri, and later on Sunday.</p>
