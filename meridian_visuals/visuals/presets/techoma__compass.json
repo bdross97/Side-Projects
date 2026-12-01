@@ -1,0 +1,125 @@
+{
+  "version": 2,
+  "name": "compass",
+  "pack": "techoma",
+  "bpm": 124.0,
+  "bars": 8,
+  "preview_format": "1080p",
+  "layers": [
+    {
+      "id": "946650f5",
+      "type": "generator",
+      "name": "Compass HUD",
+      "visible": true,
+      "params": {
+        "shader": "compass",
+        "transparent": false,
+        "palette_source": "pack",
+        "palette_name": "concrete",
+        "palette_image": "",
+        "palette_variation": 0,
+        "shader_params": {
+          "compass": {
+            "swing": 40.0,
+            "swings": 1,
+            "tilt": 12.0,
+            "jolt": 0.5,
+            "width": 1.2,
+            "color": "#ffffff"
+          }
+        }
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": []
+    },
+    {
+      "id": "0910a98a",
+      "type": "generator",
+      "name": "Map",
+      "visible": true,
+      "params": {
+        "shader": "trailmap",
+        "transparent": false,
+        "palette_source": "pack",
+        "palette_name": "concrete",
+        "palette_image": "",
+        "palette_variation": 0,
+        "shader_params": {
+          "trailmap": {
+            "scale": 1.4,
+            "levels": 16,
+            "laps": 1,
+            "trail": 1.0,
+            "grid": 0.35,
+            "width": 1.0,
+            "color": "#ffffff"
+          }
+        }
+      },
+      "layer": {
+        "opacity": 0.25,
+        "blend": "normal"
+      },
+      "effects": []
+    },
+    {
+      "id": "01e2cd27",
+      "type": "overlay",
+      "name": "TECHOMA wordmark",
+      "visible": true,
+      "params": {
+        "mode": "text",
+        "source": "",
+        "text": "THE TECHOMA",
+        "font": "Paladins",
+        "color": "#ffffff",
+        "size": 0.6,
+        "x": 0.0,
+        "y": -0.75,
+        "rotation": 0.0,
+        "animation": "pulse",
+        "anim_amount": 0.35
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": []
+    }
+  ],
+  "global_effects": [
+    {
+      "amount": 0.15,
+      "angle": 0.0,
+      "pulse": 0.6,
+      "enabled": true,
+      "id": "91257266",
+      "type": "rgb_split"
+    },
+    {
+      "threshold": 0.7,
+      "radius": 1.2,
+      "intensity": 0.6,
+      "tint": "#ffffff",
+      "enabled": true,
+      "id": "e03c1bfd",
+      "type": "glow"
+    }
+  ],
+  "audio": {
+    "source": "",
+    "offset": 0.0,
+    "volume": 0.8
+  },
+  "export": {
+    "formats": [
+      "1080p",
+      "reels"
+    ],
+    "folder": "/Users/Brayd/Side-Projects/meridian_visuals/exports",
+    "audio": false
+  }
+}

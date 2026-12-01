@@ -1,0 +1,114 @@
+{
+  "version": 2,
+  "name": "petals",
+  "pack": "meridian",
+  "bpm": 124.0,
+  "bars": 8,
+  "preview_format": "1080p",
+  "layers": [
+    {
+      "id": "8f7bfe31",
+      "type": "generator",
+      "name": "Petal fall",
+      "visible": true,
+      "params": {
+        "shader": "petals",
+        "transparent": false,
+        "palette_source": "pack",
+        "palette_name": "sakura",
+        "palette_image": "",
+        "palette_variation": 0,
+        "shader_params": {
+          "petals": {
+            "density": 5.0,
+            "speed": 1,
+            "size": 1.8,
+            "sway": 0.5,
+            "color_a": "#1e1418",
+            "color_b": "#c97f98",
+            "color_c": "#fff3f5"
+          }
+        }
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": [
+        {
+          "halo": 18.0,
+          "wrap": 0.8,
+          "ripple": 0.0,
+          "ripple_cycles": 8,
+          "clear": 0.5,
+          "soften": 0.5,
+          "breathe": 0.4,
+          "rim": 0.0,
+          "rim_color": "#ffffff",
+          "enabled": true,
+          "id": "de381c2e",
+          "type": "logo_space"
+        }
+      ]
+    },
+    {
+      "id": "727d95e3",
+      "type": "overlay",
+      "name": "meridian logo",
+      "visible": true,
+      "params": {
+        "mode": "image",
+        "source": "/Users/Brayd/Desktop/Meridian Assets/asset pack/meridian_white_transparent.svg",
+        "text": "meridian",
+        "font": "Paladins",
+        "color": "#ffffff",
+        "size": 0.55,
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "animation": "breathe",
+        "anim_amount": 0.3
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": []
+    }
+  ],
+  "global_effects": [
+    {
+      "amount": 0.3,
+      "size": 0.45,
+      "count": 5.0,
+      "cycles": 1,
+      "tint": "#f2bccb",
+      "enabled": true,
+      "id": "86b19ef4",
+      "type": "bokeh"
+    },
+    {
+      "amount": 0.25,
+      "size": 0.8,
+      "cycles": 1,
+      "color_a": "#ffd1dc",
+      "color_b": "#ffb38a",
+      "enabled": true,
+      "id": "cca056af",
+      "type": "light_leak"
+    }
+  ],
+  "audio": {
+    "source": "",
+    "offset": 0.0,
+    "volume": 0.8
+  },
+  "export": {
+    "formats": [
+      "1080p",
+      "reels"
+    ],
+    "folder": "/Users/Brayd/Side-Projects/meridian_visuals/exports",
+    "audio": false
+  }
+}

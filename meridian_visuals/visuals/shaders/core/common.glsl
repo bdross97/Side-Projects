@@ -1,19 +1,4 @@
-#version 330
-// Shared header for every generator. A generator defines `vec3 image()`.
-//
-// LOOP RULE: anything that moves must be built from u_phase (0..1 over the
-// loop) times a whole number, or from u_beat. Then the last frame flows
-// straight back into the first.
-in vec2 uv;
-out vec4 frag;
-uniform vec2 u_resolution;   // output size in pixels
-uniform float u_phase;       // 0..1 through the loop
-uniform float u_beats;       // beats in the loop (bars * 4)
-uniform float u_beat;        // beats elapsed since loop start (fractional)
-uniform float u_key_black;   // 1 = black becomes transparent
-
-#define TAU 6.28318530718
-#define PI 3.14159265359
+// Helper functions available to every generator and effect.
 
 // Coordinates centered on the frame; the shorter side spans -1..1, so shapes
 // keep their proportions in 16:9, 9:16, 1:1...
@@ -85,3 +70,41 @@ vec3 ramp3(vec3 a, vec3 b, vec3 c, float t) {
     return t < 0.5 ? mix(a, b, smoothstep(0.0, 1.0, t * 2.0))
                    : mix(b, c, smoothstep(0.0, 1.0, t * 2.0 - 1.0));
 }
+
+float hash31(vec3 p) {
+    return float(_hash3(ivec3(floor(p)))) / 4294967295.0;
+}
+
+// Rotate a color's hue around the gray axis (degrees). Linear, so it works
+// on premultiplied colors too.
+vec3 hue_rotate(vec3 c, float deg) {
+    float a = radians(deg);
+    vec3 k = vec3(0.57735);
+    return c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a));
+}
+
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+// Texture coordinates folded back into 0..1 like a mirror, so warped or
+// shifted lookups never hit an empty edge.
+vec2 mirror_uv(vec2 t) { return 1.0 - abs(1.0 - mod(t, 2.0)); }
+
+// Centered coords (shorter side -1..1) back to texture coordinates.
+vec2 centered_to_uv(vec2 p) {
+    return p * min(u_resolution.x, u_resolution.y) / u_resolution * 0.5 + 0.5;
+}
+
+// The meridian line: a thin bright horizontal line at the middle of the frame
+// with a soft glow around it. `y` is the distance above the line.
+vec3 horizon_line(vec3 col, float y, vec3 tint, float amount, float width, float glow, float pulse) {
+    float d = abs(y);
+    float hit = 1.0 + pulse * beat_pulse(5.0) * 1.5;
+    float half_w = 0.001 + width * 0.01;
+    float aa = 2.0 / min(u_resolution.x, u_resolution.y);
+    float core = 1.0 - smoothstep(half_w, half_w + aa * 1.5, d);
+    float halo = exp(-d / (0.015 + glow * 0.12)) * glow * 0.6 * hit;
+    return mix(col + tint * halo * amount, tint * min(hit, 1.5), core * amount);
+}
+
+// How far the frame reaches from its center, in centered() units.
+vec2 half_frame() { return u_resolution / min(u_resolution.x, u_resolution.y); }

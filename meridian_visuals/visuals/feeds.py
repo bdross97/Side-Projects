@@ -87,19 +87,23 @@ class ExportFeeds(Feeds):
         span = min(pl.span, pl.available) + 2.0 / info.fps
         # Only decode as many pixels as the output can show at this zoom.
         W, H = self.out_size
+        key = (info.path, round(p["trim_in"], 4), round(span, 4))
+        if key in self._readers:
+            return self._readers[key]
         cover = max(W / info.width, H / info.height)
-        zoom = layer["framing"][self.aspect]["zoom"]
+        framing = layer["framing"][self.aspect]
+        zoom = framing["zoom"]
+        if "zoom" in framing.get("mods", {}):
+            zoom = framing["mods"]["zoom"]["max"]        # modulated zoom: decode enough pixels
         long_side = min(max(info.width, info.height),
                         math.ceil(max(info.width, info.height) * cover * zoom / 2) * 2)
-        key = (info.path, round(p["trim_in"], 4), round(span, 4), long_side)
-        if key not in self._readers:
-            dst = CACHE_DIR / "export" / media._cache_name(info.path, *key[1:])
-            if not dst.exists():
-                self.log(f"Preparing {Path(info.path).name} ({span:.1f}s at {long_side}px)")
-                media.transcode_intra(info.path, dst, long_side, crf=12,
-                                      start=p["trim_in"], duration=span)
-            self._files.append(dst)
-            self._readers[key] = (media.IntraReader(dst, info.fps), p["trim_in"])
+        dst = CACHE_DIR / "export" / media._cache_name(info.path, *key[1:], long_side)
+        if not dst.exists():
+            self.log(f"Preparing {Path(info.path).name} ({span:.1f}s at {long_side}px)")
+            media.transcode_intra(info.path, dst, long_side, crf=12,
+                                  start=p["trim_in"], duration=span)
+        self._files.append(dst)
+        self._readers[key] = (media.IntraReader(dst, info.fps), p["trim_in"])
         return self._readers[key]
 
     def close(self):

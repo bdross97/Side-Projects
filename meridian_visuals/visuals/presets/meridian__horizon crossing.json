@@ -1,0 +1,122 @@
+{
+  "version": 2,
+  "name": "horizon crossing",
+  "pack": "meridian",
+  "bpm": 124.0,
+  "bars": 8,
+  "preview_format": "1080p",
+  "layers": [
+    {
+      "id": "79398805",
+      "type": "generator",
+      "name": "Horizon crossing",
+      "visible": true,
+      "params": {
+        "shader": "crossing",
+        "transparent": false,
+        "palette_source": "pack",
+        "palette_name": "solstice",
+        "palette_image": "",
+        "palette_variation": 0,
+        "shader_params": {
+          "crossing": {
+            "columns": 26,
+            "speed": 2,
+            "length": 0.5,
+            "thickness": 0.35,
+            "rising": 0.4,
+            "spark": 0.7,
+            "seed": 3,
+            "line": 0.85,
+            "line_width": 0.3,
+            "glow": 0.45,
+            "pulse": 0.4,
+            "color_a": "#0e0a1f",
+            "color_b": "#1f7f9c",
+            "color_c": "#c8482e",
+            "color_d": "#f6a64a",
+            "color_e": "#fff0cf"
+          }
+        }
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": [
+        {
+          "halo": 32.0,
+          "wrap": 0.0,
+          "ripple": 0.0,
+          "ripple_cycles": 8,
+          "clear": 0.45,
+          "soften": 0.6,
+          "breathe": 0.3,
+          "rim": 0.0,
+          "rim_color": "#ffffff",
+          "enabled": true,
+          "id": "035f0404",
+          "type": "logo_space"
+        }
+      ]
+    },
+    {
+      "id": "623d9b6d",
+      "type": "overlay",
+      "name": "meridian logo",
+      "visible": true,
+      "params": {
+        "mode": "image",
+        "source": "/Users/Brayd/Desktop/Meridian Assets/asset pack/meridian_white_transparent.svg",
+        "text": "meridian",
+        "font": "Paladins",
+        "color": "#ffffff",
+        "size": 0.8,
+        "x": 0.0,
+        "y": 0.0,
+        "anchor": "line",
+        "rotation": 0.0,
+        "animation": "pulse",
+        "anim_amount": 0.12
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": []
+    }
+  ],
+  "global_effects": [
+    {
+      "threshold": 0.75,
+      "radius": 3.0,
+      "intensity": 0.35,
+      "tint": "#ffffff",
+      "enabled": true,
+      "id": "cdb15e9a",
+      "type": "glow"
+    },
+    {
+      "amount": 0.3,
+      "size": 0.85,
+      "softness": 0.7,
+      "roundness": 1.0,
+      "enabled": true,
+      "id": "5561caba",
+      "type": "vignette"
+    }
+  ],
+  "audio": {
+    "source": "",
+    "offset": 0.0,
+    "volume": 0.8
+  },
+  "export": {
+    "formats": [
+      "1080p",
+      "reels"
+    ],
+    "folder": "/Users/Brayd/Side-Projects/meridian_visuals/exports",
+    "audio": false
+  }
+}

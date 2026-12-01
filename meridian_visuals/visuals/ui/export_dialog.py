@@ -38,6 +38,14 @@ class ExportDialog(QDialog):
             self.checks[key] = cb
             lay.addWidget(cb)
 
+        src = project["audio"]["source"]
+        self.audio_cb = QCheckBox(f"Include audio ({Path(src).name}, from bar 1 at "
+                                  f"{project['audio']['offset']:.2f}s): for Instagram" if src
+                                  else "Include audio (choose a track in the main window first)")
+        self.audio_cb.setEnabled(bool(src))
+        self.audio_cb.setChecked(bool(src) and project["export"]["audio"])
+        lay.addWidget(self.audio_cb)
+
         row = QHBoxLayout()
         row.addWidget(QLabel("Folder"))
         self.folder = QLineEdit(project["export"]["folder"])
@@ -94,6 +102,7 @@ class ExportDialog(QDialog):
     def _start(self):
         self.project["export"]["formats"] = self.selected()
         self.project["export"]["folder"] = self.folder.text()
+        self.project["export"]["audio"] = self.audio_cb.isChecked()
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
         job = CACHE_DIR / "export_job.json"
         proj.save(self.project, job)

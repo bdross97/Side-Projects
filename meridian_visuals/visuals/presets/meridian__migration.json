@@ -1,0 +1,101 @@
+{
+  "version": 2,
+  "name": "migration",
+  "pack": "meridian",
+  "bpm": 124.0,
+  "bars": 8,
+  "preview_format": "1080p",
+  "layers": [
+    {
+      "id": "7015d7f2",
+      "type": "generator",
+      "name": "Migration",
+      "visible": true,
+      "params": {
+        "shader": "migration",
+        "transparent": false,
+        "palette_source": "pack",
+        "palette_name": "migration dusk",
+        "palette_image": "",
+        "palette_variation": 0,
+        "shader_params": {
+          "migration": {
+            "density": 9.0,
+            "speed": 1,
+            "sway": 0.25,
+            "size": 0.6,
+            "streak": 2.5,
+            "twinkle": 0.4,
+            "color_a": "#120d26",
+            "color_b": "#8a4f7d",
+            "color_c": "#f9d8a7"
+          }
+        }
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": [
+        {
+          "decay": 0.8,
+          "zoom": 0.0,
+          "rotate": 0.0,
+          "hue_drift": 0.0,
+          "mode": 0.0,
+          "enabled": true,
+          "id": "b4ae03b9",
+          "type": "feedback"
+        }
+      ]
+    },
+    {
+      "id": "4e44552b",
+      "type": "overlay",
+      "name": "meridian logo",
+      "visible": true,
+      "params": {
+        "mode": "image",
+        "source": "/Users/Brayd/Desktop/Meridian Assets/asset pack/meridian_white_transparent.svg",
+        "text": "meridian",
+        "font": "Paladins",
+        "color": "#ffffff",
+        "size": 0.55,
+        "x": 0.0,
+        "y": 0.55,
+        "rotation": 0.0,
+        "animation": "breathe",
+        "anim_amount": 0.3
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": []
+    }
+  ],
+  "global_effects": [
+    {
+      "threshold": 0.5,
+      "radius": 2.5,
+      "intensity": 0.7,
+      "tint": "#f9d8a7",
+      "enabled": true,
+      "id": "32209d49",
+      "type": "glow"
+    }
+  ],
+  "audio": {
+    "source": "",
+    "offset": 0.0,
+    "volume": 0.8
+  },
+  "export": {
+    "formats": [
+      "1080p",
+      "reels"
+    ],
+    "folder": "/Users/Brayd/Side-Projects/meridian_visuals/exports",
+    "audio": false
+  }
+}

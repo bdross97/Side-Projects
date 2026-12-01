@@ -1,8 +1,4 @@
-#version 330
 // Keep only the bright parts (soft threshold) for the glow.
-in vec2 uv;
-out vec4 frag;
-uniform sampler2D tex;
 uniform float threshold;
 void main() {
     vec4 c = texture(tex, uv);

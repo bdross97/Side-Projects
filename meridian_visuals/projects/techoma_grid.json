@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "name": "grid",
   "pack": "techoma",
   "bpm": 130.0,
@@ -14,6 +14,10 @@
       "params": {
         "shader": "grid",
         "transparent": false,
+        "palette_source": "manual",
+        "palette_name": "moss",
+        "palette_image": "",
+        "palette_variation": 0,
         "shader_params": {
           "grid": {
             "travel": 8,
@@ -28,34 +32,10 @@
         }
       },
       "layer": {
-        "opacity": 1.0
+        "opacity": 1.0,
+        "blend": "normal"
       },
-      "effects": {
-        "color": {
-          "exposure": 0.0,
-          "contrast": 1.0,
-          "saturation": 1.0,
-          "temperature": 0.0,
-          "tint": 0.0,
-          "hue": 0.0,
-          "enabled": false
-        },
-        "invert": {
-          "amount": 1.0,
-          "enabled": false
-        },
-        "blur": {
-          "radius": 1.0,
-          "enabled": false
-        },
-        "glow": {
-          "threshold": 0.6,
-          "radius": 4.0,
-          "intensity": 1.0,
-          "tint": "#ffffff",
-          "enabled": false
-        }
-      }
+      "effects": []
     },
     {
       "id": "9445fbb3",
@@ -65,6 +45,10 @@
       "params": {
         "shader": "tunnel",
         "transparent": true,
+        "palette_source": "manual",
+        "palette_name": "moss",
+        "palette_image": "",
+        "palette_variation": 0,
         "shader_params": {
           "tunnel": {
             "travel": 8,
@@ -79,34 +63,10 @@
         }
       },
       "layer": {
-        "opacity": 0.3
+        "opacity": 0.3,
+        "blend": "normal"
       },
-      "effects": {
-        "color": {
-          "exposure": 0.0,
-          "contrast": 1.0,
-          "saturation": 1.0,
-          "temperature": 0.0,
-          "tint": 0.0,
-          "hue": 0.0,
-          "enabled": false
-        },
-        "invert": {
-          "amount": 1.0,
-          "enabled": false
-        },
-        "blur": {
-          "radius": 1.0,
-          "enabled": false
-        },
-        "glow": {
-          "threshold": 0.6,
-          "radius": 4.0,
-          "intensity": 1.0,
-          "tint": "#ffffff",
-          "enabled": false
-        }
-      }
+      "effects": []
     },
     {
       "id": "b4c6bbf9",
@@ -127,67 +87,34 @@
         "anim_amount": 0.35
       },
       "layer": {
-        "opacity": 1.0
+        "opacity": 1.0,
+        "blend": "normal"
       },
-      "effects": {
-        "color": {
-          "exposure": 0.0,
-          "contrast": 1.0,
-          "saturation": 1.0,
-          "temperature": 0.0,
-          "tint": 0.0,
-          "hue": 0.0,
-          "enabled": false
-        },
-        "invert": {
-          "amount": 1.0,
-          "enabled": false
-        },
-        "blur": {
-          "radius": 1.0,
-          "enabled": false
-        },
-        "glow": {
-          "threshold": 0.6,
-          "radius": 4.0,
-          "intensity": 1.0,
-          "tint": "#ffffff",
-          "enabled": false
-        }
-      }
+      "effects": []
     }
   ],
-  "global_effects": {
-    "color": {
-      "exposure": 0.0,
-      "contrast": 1.0,
-      "saturation": 1.0,
-      "temperature": 0.0,
-      "tint": 0.0,
-      "hue": 0.0,
-      "enabled": false
-    },
-    "invert": {
-      "amount": 1.0,
-      "enabled": false
-    },
-    "blur": {
-      "radius": 1.0,
-      "enabled": false
-    },
-    "glow": {
+  "global_effects": [
+    {
       "threshold": 0.85,
       "radius": 2.0,
       "intensity": 1.0,
       "tint": "#ffffff",
-      "enabled": true
+      "enabled": true,
+      "id": "532004b0",
+      "type": "glow"
     }
+  ],
+  "audio": {
+    "source": "",
+    "offset": 0.0,
+    "volume": 0.8
   },
   "export": {
     "formats": [
       "1080p",
       "reels"
     ],
-    "folder": "/Users/Brayd/Side-Projects/meridian_visuals/exports"
+    "folder": "/Users/Brayd/Side-Projects/meridian_visuals/exports",
+    "audio": false
   }
 }

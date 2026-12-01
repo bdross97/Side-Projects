@@ -78,8 +78,54 @@ def _render_text(text: str, family: str, color: str, width_px: int) -> np.ndarra
     return _qimage_to_array(img)
 
 
-def overlay_pixels(params: dict, width_px: int) -> np.ndarray | None:
+@lru_cache(maxsize=32)
+def _line_offset(params_key: tuple, width_px: int) -> float:
+    arr = _render(params_key, width_px)
+    if arr is None:
+        return 0.0
+    coverage = (arr[..., 3] > 128).mean(axis=1)
+    strongest = float(coverage.max())
+    inked = coverage[coverage > 0]
+    # A real line is a row far wider than a typical row of the artwork. Solid
+    # images and plain lettering have no such row, so they stay centered.
+    if strongest < 0.35 or strongest < 3 * float(np.median(inked)):
+        return 0.0
+    rows = np.flatnonzero(coverage > 0.7 * strongest)
+    return (float(rows.mean()) + 0.5) / arr.shape[0] - 0.5
+
+
+def _overlay_key(params: dict, width_px: int) -> tuple:
     keys = ("mode", "source", "text", "font", "color")
     # Quantize width so tiny size tweaks during a slider drag reuse renders.
-    width_px = int(max(8, round(width_px / 8) * 8))
-    return _render(tuple((k, params[k]) for k in keys), width_px)
+    return tuple((k, params[k]) for k in keys), int(max(8, round(width_px / 8) * 8))
+
+
+def overlay_pixels(params: dict, width_px: int) -> np.ndarray | None:
+    return _render(*_overlay_key(params, width_px))
+
+
+def overlay_line_offset(params: dict, width_px: int) -> float:
+    """How far the logo's horizontal line sits below the image's center, as a
+    fraction of the image height (0 if the artwork has no such line)."""
+    return _line_offset(*_overlay_key(params, width_px))
+
+
+@lru_cache(maxsize=8)
+def _photo(path: str, mtime: float, max_side: int) -> np.ndarray:
+    from .palette import open_image
+    im = open_image(path)
+    im.draft("RGB", (max_side, max_side))
+    im = im.convert("RGB")
+    im.thumbnail((max_side, max_side), Image.LANCZOS)
+    return np.asarray(im)
+
+
+def photo_pixels(path: str, max_side: int) -> np.ndarray | None:
+    """RGB pixels of a photo (any format incl. HEIC), longest side <= max_side."""
+    p = Path(path)
+    if not p.exists():
+        return None
+    try:
+        return _photo(str(p), p.stat().st_mtime, max_side)
+    except Exception:
+        return None

@@ -1,0 +1,100 @@
+{
+  "version": 2,
+  "name": "waveform",
+  "pack": "techoma",
+  "bpm": 124.0,
+  "bars": 8,
+  "preview_format": "1080p",
+  "layers": [
+    {
+      "id": "4c518886",
+      "type": "generator",
+      "name": "Waveform",
+      "visible": true,
+      "params": {
+        "shader": "waveform",
+        "transparent": false,
+        "palette_source": "pack",
+        "palette_name": "white on black",
+        "palette_image": "",
+        "palette_variation": 0,
+        "shader_params": {
+          "waveform": {
+            "lines": 5,
+            "spacing": 0.25,
+            "amplitude": 0.25,
+            "frequency": 3,
+            "cycles": 2,
+            "harmonics": 0.5,
+            "kick": 0.6,
+            "width": 1.5,
+            "color": "#ffffff"
+          }
+        }
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": [
+        {
+          "mode": 1.0,
+          "segments": 6,
+          "cycles": 0,
+          "zoom": 1.0,
+          "enabled": true,
+          "id": "35034050",
+          "type": "mirror"
+        }
+      ]
+    },
+    {
+      "id": "3375f27c",
+      "type": "overlay",
+      "name": "TECHOMA wordmark",
+      "visible": true,
+      "params": {
+        "mode": "text",
+        "source": "",
+        "text": "THE TECHOMA",
+        "font": "Paladins",
+        "color": "#ffffff",
+        "size": 0.6,
+        "x": 0.0,
+        "y": -0.7,
+        "rotation": 0.0,
+        "animation": "pulse",
+        "anim_amount": 0.35
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": []
+    }
+  ],
+  "global_effects": [
+    {
+      "threshold": 0.6,
+      "radius": 2.0,
+      "intensity": 1.2,
+      "tint": "#ffffff",
+      "enabled": true,
+      "id": "af32a7df",
+      "type": "glow"
+    }
+  ],
+  "audio": {
+    "source": "",
+    "offset": 0.0,
+    "volume": 0.8
+  },
+  "export": {
+    "formats": [
+      "1080p",
+      "reels"
+    ],
+    "folder": "/Users/Brayd/Side-Projects/meridian_visuals/exports",
+    "audio": false
+  }
+}

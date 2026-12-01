@@ -37,12 +37,40 @@ def _encoder(path: Path, size: tuple[int, int]) -> subprocess.Popen:
     ], stdin=subprocess.PIPE)
 
 
+def _mux_audio(video: Path, project: dict, seconds: float, out: Path):
+    """Add the project's track to the video, starting at 'bar 1' (the offset)
+    and cut to the loop length, with tiny fades so it doesn't click."""
+    a = project["audio"]
+    fade = f"afade=t=in:d=0.01,afade=t=out:st={max(0.0, seconds - 0.03):.3f}:d=0.03"
+    subprocess.run([
+        "ffmpeg", "-y", "-loglevel", "error", "-i", str(video),
+        "-ss", f"{a['offset']:.3f}", "-t", f"{seconds:.4f}", "-i", a["source"],
+        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", fade,
+        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", str(out),
+    ], check=True, timeout=600)
+
+
+def _audio_source(project: dict, log):
+    """Frame -> audio analysis values, for audio-reactive modulators. Frame 0
+    is the 'bar 1' point in the track, same as the audio added to the file."""
+    from . import melt, mods
+    src = project["audio"]["source"]
+    if not ((mods.uses_audio(project) or melt.uses_track(project)) and src and Path(src).exists()):
+        return (lambda i: None), None
+    from .analysis import load_or_analyze
+    log("Analyzing audio for audio-reactive settings")
+    feats = load_or_analyze(src)
+    offset = project["audio"]["offset"]
+    return (lambda i: feats.at(offset + i / FPS)), (feats, offset, proj.timing(project).seconds)
+
+
 def export(project: dict, fmt_keys: list[str], folder: Path, log=print) -> list[Path]:
-    from .render.engine import Engine  # GL context only when actually rendering
+    from .render.engine import Engine, feedback_warmup  # GL context only when rendering
 
     project = proj.normalize(project)
     timing = proj.timing(project)
     folder.mkdir(parents=True, exist_ok=True)
+    audio_at, track = _audio_source(project, log)
     engine = Engine()
     log(f"GPU: {engine.renderer}")
     log(timing.describe())
@@ -58,16 +86,34 @@ def export(project: dict, fmt_keys: list[str], folder: Path, log=print) -> list[
             for layer in project["layers"]:
                 if layer["type"] == "footage" and layer["visible"]:
                     feeds.frames(layer, 0, timing)
+            # Trails carry over from the previous frame: pre-roll the end of
+            # the loop so frame 0 already has them and the loop is seamless.
+            warm = feedback_warmup(project, timing.frames)
+            if warm:
+                log(f"Pre-rolling {warm} frames for trails")
+            for i in range(timing.frames - warm, timing.frames):
+                engine.render(project, i, fmt.size, fmt.aspect, feeds, timing,
+                              audio_at(i - timing.frames), track)
             enc = _encoder(tmp, fmt.size)
             t0 = time.time()
             for i in range(timing.frames):
-                final = engine.render(project, i, fmt.size, fmt.aspect, feeds, timing)
+                final = engine.render(project, i, fmt.size, fmt.aspect, feeds, timing, audio_at(i),
+                                      track)
                 enc.stdin.write(engine.read_rgb(final))
                 if i % 5 == 0 or i == timing.frames - 1:
                     log(f"PROGRESS {n} {len(fmt_keys)} {i + 1} {timing.frames} {fmt.label.split('(')[0].strip()}")
             enc.stdin.close()
             if enc.wait() != 0:
                 raise RuntimeError("ffmpeg failed while encoding")
+            src = project["audio"]["source"]
+            if project["export"]["audio"] and src and Path(src).exists():
+                log("Adding audio")
+                with_audio = out.with_name(out.stem + ".audio.mp4")
+                try:
+                    _mux_audio(tmp, project, timing.seconds, with_audio)
+                    with_audio.replace(tmp)
+                finally:
+                    with_audio.unlink(missing_ok=True)
             tmp.replace(out)
             log(f"DONE {out}  ({time.time() - t0:.0f}s)")
             done.append(out)
@@ -87,6 +133,7 @@ def main(argv=None):
     ap.add_argument("--formats", nargs="+", default=None, choices=list(FORMATS),
                     help="output formats (default: the project's export settings)")
     ap.add_argument("--out", default=None, help="output folder")
+    ap.add_argument("--audio", action="store_true", help="include the project's audio track")
     args = ap.parse_args(argv)
 
     # Text and SVG logos are drawn with Qt, which needs an app object; the
@@ -100,6 +147,8 @@ def main(argv=None):
 
     project = proj.load(args.project)
     fmts = args.formats or project["export"]["formats"]
+    if args.audio:
+        project["export"]["audio"] = True
     folder = Path(args.out or project["export"]["folder"]).expanduser()
 
     def log(msg):

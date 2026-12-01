@@ -20,6 +20,11 @@ class Param:
     file_filter: str = ""        # for file
     randomize: bool = True       # included in the section's Randomize button
     help: str = ""
+    modulate: bool = True        # can be driven by a tempo/audio modulator (numbers only)
+
+    @property
+    def modulatable(self) -> bool:
+        return self.modulate and self.kind in ("float", "int")
 
     def clamp(self, value):
         if self.kind == "float":
@@ -69,13 +74,20 @@ class Section:
                 out[p.key] = p.clamp(values[p.key])
         if self.toggle and values and "enabled" in values:
             out["enabled"] = bool(values["enabled"])
+        if values and values.get("mods"):
+            from .mods import normalize_mod
+            by_key = {p.key: p for p in self.params if p.modulatable}
+            mods = {k: normalize_mod(v, by_key[k]) for k, v in values["mods"].items() if k in by_key}
+            if mods:
+                out["mods"] = mods
         return out
 
-    def randomized(self, values: dict, rng: random.Random | None = None) -> dict:
+    def randomized(self, values: dict, rng: random.Random | None = None,
+                   keys: set | None = None) -> dict:
         rng = rng or random.Random()
         out = dict(values)
         for p in self.params:
-            if p.randomize:
+            if p.randomize and (keys is None or p.key in keys):
                 out[p.key] = p.random_value(rng)
         return out
 

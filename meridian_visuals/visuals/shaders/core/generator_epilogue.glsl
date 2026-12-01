@@ -1,4 +1,6 @@
 
+uniform float u_key_black;   // 1 = black becomes transparent
+
 void main() {
     vec3 c = max(image(), 0.0);
     float a = 1.0;

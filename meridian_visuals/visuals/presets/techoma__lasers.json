@@ -1,0 +1,121 @@
+{
+  "version": 2,
+  "name": "lasers",
+  "pack": "techoma",
+  "bpm": 124.0,
+  "bars": 8,
+  "preview_format": "1080p",
+  "layers": [
+    {
+      "id": "2fb111de",
+      "type": "generator",
+      "name": "Floor grid",
+      "visible": true,
+      "params": {
+        "shader": "grid",
+        "transparent": false,
+        "palette_source": "pack",
+        "palette_name": "white on black",
+        "palette_image": "",
+        "palette_variation": 0,
+        "shader_params": {
+          "grid": {
+            "travel": 8,
+            "cell": 0.5,
+            "horizon": -0.4,
+            "ceiling": 0.0,
+            "width": 0.02,
+            "fog": 0.25,
+            "flash": 0.4,
+            "color": "#4a4a4a"
+          }
+        }
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": []
+    },
+    {
+      "id": "fe80d697",
+      "type": "generator",
+      "name": "Lasers",
+      "visible": true,
+      "params": {
+        "shader": "lasers",
+        "transparent": true,
+        "palette_source": "pack",
+        "palette_name": "white on black",
+        "palette_image": "",
+        "palette_variation": 0,
+        "shader_params": {
+          "lasers": {
+            "beams": 9,
+            "spread": 1.6,
+            "sweep": 0.35,
+            "sweep_cycles": 2,
+            "origin": -1.1,
+            "width": 0.6,
+            "haze": 0.35,
+            "chase": 0.5,
+            "color": "#ffffff"
+          }
+        }
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "screen"
+      },
+      "effects": []
+    },
+    {
+      "id": "452d1efc",
+      "type": "overlay",
+      "name": "TECHOMA wordmark",
+      "visible": true,
+      "params": {
+        "mode": "text",
+        "source": "",
+        "text": "THE TECHOMA",
+        "font": "Paladins",
+        "color": "#ffffff",
+        "size": 0.75,
+        "x": 0.0,
+        "y": 0.45,
+        "rotation": 0.0,
+        "animation": "flicker",
+        "anim_amount": 0.4
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": []
+    }
+  ],
+  "global_effects": [
+    {
+      "threshold": 0.6,
+      "radius": 2.5,
+      "intensity": 1.2,
+      "tint": "#ffffff",
+      "enabled": true,
+      "id": "29025ed3",
+      "type": "glow"
+    }
+  ],
+  "audio": {
+    "source": "",
+    "offset": 0.0,
+    "volume": 0.8
+  },
+  "export": {
+    "formats": [
+      "1080p",
+      "reels"
+    ],
+    "folder": "/Users/Brayd/Side-Projects/meridian_visuals/exports",
+    "audio": false
+  }
+}

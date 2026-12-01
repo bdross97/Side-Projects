@@ -1,0 +1,114 @@
+{
+  "version": 2,
+  "name": "bloom",
+  "pack": "meridian",
+  "bpm": 124.0,
+  "bars": 8,
+  "preview_format": "1080p",
+  "layers": [
+    {
+      "id": "095f3f49",
+      "type": "generator",
+      "name": "Bloom",
+      "visible": true,
+      "params": {
+        "shader": "bloom",
+        "transparent": false,
+        "palette_source": "pack",
+        "palette_name": "bloom",
+        "palette_image": "",
+        "palette_variation": 0,
+        "shader_params": {
+          "bloom": {
+            "petals": 6,
+            "layers": 4,
+            "size": 0.85,
+            "spin": 1,
+            "breathe": 0.35,
+            "softness": 0.04,
+            "color_a": "#0d1f14",
+            "color_b": "#b5476b",
+            "color_c": "#ffe4b8"
+          }
+        }
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": [
+        {
+          "halo": 18.0,
+          "wrap": 0.5,
+          "ripple": 0.15,
+          "ripple_cycles": 8,
+          "clear": 0.5,
+          "soften": 0.3,
+          "breathe": 0.4,
+          "rim": 0.0,
+          "rim_color": "#ffffff",
+          "enabled": true,
+          "id": "144745e0",
+          "type": "logo_space"
+        }
+      ]
+    },
+    {
+      "id": "007cb429",
+      "type": "overlay",
+      "name": "meridian logo",
+      "visible": true,
+      "params": {
+        "mode": "image",
+        "source": "/Users/Brayd/Desktop/Meridian Assets/asset pack/meridian_white_transparent.svg",
+        "text": "meridian",
+        "font": "Paladins",
+        "color": "#ffffff",
+        "size": 0.55,
+        "x": 0.0,
+        "y": -0.6,
+        "rotation": 0.0,
+        "animation": "breathe",
+        "anim_amount": 0.3
+      },
+      "layer": {
+        "opacity": 1.0,
+        "blend": "normal"
+      },
+      "effects": []
+    }
+  ],
+  "global_effects": [
+    {
+      "threshold": 0.55,
+      "radius": 5.0,
+      "intensity": 0.6,
+      "tint": "#ffe9d2",
+      "enabled": true,
+      "id": "29d58e71",
+      "type": "glow"
+    },
+    {
+      "amount": 0.5,
+      "size": 0.8,
+      "softness": 0.7,
+      "roundness": 1.0,
+      "enabled": true,
+      "id": "b0e98955",
+      "type": "vignette"
+    }
+  ],
+  "audio": {
+    "source": "",
+    "offset": 0.0,
+    "volume": 0.8
+  },
+  "export": {
+    "formats": [
+      "1080p",
+      "reels"
+    ],
+    "folder": "/Users/Brayd/Side-Projects/meridian_visuals/exports",
+    "audio": false
+  }
+}

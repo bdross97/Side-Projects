@@ -1,5 +1,5 @@
-"""Main window: project settings + layers (left), preview (center),
-inspector for the selected layer (right)."""
+"""Main window: project, layers and presets (left), preview, transport and
+audio (center), inspector for the selected layer (right)."""
 from __future__ import annotations
 
 import copy
@@ -10,42 +10,59 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QAction, QImage, QKeySequence, QPixmap
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QComboBox, QDoubleSpinBox,
-                               QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
+                               QFileDialog, QFormLayout, QHBoxLayout, QInputDialog, QLabel,
+                               QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSlider,
                                QSplitter, QToolButton, QVBoxLayout, QWidget)
 
 from .. import FPS, PROJECT_DIR, media
+from .. import palette as palettes
 from .. import project as proj
+from ..audio import AudioPlayer, loop_frame, track_time
 from ..feeds import PreviewFeeds
+from ..packs import PACK_DEFAULTS
 from ..render.engine import Engine
-from ..schema import (EFFECT_ORDER, EFFECTS, FOOTAGE, FORMATS, FRAMING, LAYER_COMMON, OVERLAY,
-                      PACKS, generator_section, generators)
+from ..schema import (AUDIO, EFFECT_GROUPS, EFFECTS, FOOTAGE, FORMATS, FRAMING, LAYER_COMMON,
+                      OVERLAY, PACKS, PHOTO, generator_section, generators)
 from ..timing import BAR_CHOICES, BPM_MAX, BPM_MIN
 from .export_dialog import ExportDialog
-from .widgets import SectionBox
+from .mod_dialog import ModDialog
+from .widgets import Meters, SectionBox, Swatches
 
 GLOBAL = "__global__"
 QUALITY = {"Low (480px, 15 fps)": (480, 15), "Medium (640px, 24 fps)": (640, 24),
            "High (960px, 30 fps)": (960, 30)}
 MEDIA_DIR = Path.home() / "Desktop/Meridian Assets"
 UNDO_LIMIT = 200
+PALETTE_KEYS = {"palette_source", "palette_name", "palette_image", "palette_variation"}
+
+
+def palette_hidden(values: dict) -> set[str]:
+    """Which palette controls to hide for the chosen palette source."""
+    src = values.get("palette_source")
+    if src == "manual":
+        return {"palette_name", "palette_image", "palette_variation"}
+    if src == "pack":
+        return {"palette_image"}
+    return {"palette_name"}
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.resize(1500, 900)
+        self.resize(1560, 940)
         self.engine = Engine()
         self.feeds = PreviewFeeds()
+        self.player = AudioPlayer()
         self.project = proj.new_project()
         self.path: Path | None = None
         self.modified = False
         self.selected = self.project["layers"][-1]["id"] if self.project["layers"] else GLOBAL
         self.last_media_dir = str(MEDIA_DIR if MEDIA_DIR.exists() else Path.home())
+        self._collapsed: set = set()
 
-        # Undo: snapshot the whole project before each edit. Rapid edits (a
-        # slider drag) within 0.7s collapse into one undo step.
+        # Undo: snapshot the whole project before each edit. Repeated edits to
+        # one control within 0.7s (a slider drag) collapse into one step.
         self.undo_stack: list[dict] = []
         self.redo_stack: list[dict] = []
         self._burst = QTimer(self, singleShot=True, interval=700)
@@ -57,6 +74,7 @@ class MainWindow(QMainWindow):
         self._last_render = 0.0
         self._dirty = True
         self._feeds_version = -1
+        self._audio_version = -1
         self._clip_label: QLabel | None = None
 
         self._build_ui()
@@ -74,19 +92,37 @@ class MainWindow(QMainWindow):
     def _build_ui(self):
         split = QSplitter(Qt.Horizontal)
         self.setCentralWidget(split)
+        split.addWidget(self._build_left())
+        split.addWidget(self._build_center())
+        self.inspector = QScrollArea()
+        self.inspector.setWidgetResizable(True)
+        self.inspector.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.inspector.setMinimumWidth(440)
+        split.addWidget(self.inspector)
+        split.setSizes([330, 760, 450])
+        split.setStretchFactor(1, 1)
 
-        # Left: project + layers
+    def _build_left(self) -> QWidget:
         left = QWidget()
         lv = QVBoxLayout(left)
         form = QFormLayout()
         self.name_edit = QLineEdit()
+        self.name_edit.setToolTip("Used in export file names")
         self.name_edit.editingFinished.connect(
             lambda: self._set_project("name", self.name_edit.text().strip() or "untitled"))
+        pack_row = QHBoxLayout()
         self.pack_combo = QComboBox()
+        self.pack_combo.setSizeAdjustPolicy(QComboBox.AdjustToContents)
         for key, label in PACKS:
             self.pack_combo.addItem(label, key)
         self.pack_combo.currentIndexChanged.connect(
             lambda _i: self._set_project("pack", self.pack_combo.currentData()))
+        pack_row.addWidget(self.pack_combo, 1)
+        apply_pal = QToolButton()
+        apply_pal.setText("Use pack colors")
+        apply_pal.setToolTip("Point every generator and Palette effect at this pack's palette")
+        apply_pal.clicked.connect(self._apply_pack_palette)
+        pack_row.addWidget(apply_pal)
         self.bpm_spin = QDoubleSpinBox()
         self.bpm_spin.setRange(BPM_MIN, BPM_MAX)
         self.bpm_spin.setDecimals(1)
@@ -97,11 +133,9 @@ class MainWindow(QMainWindow):
             self.bars_combo.addItem(f"{b} bars", b)
         self.bars_combo.currentIndexChanged.connect(
             lambda _i: self._set_project("bars", self.bars_combo.currentData()))
-        self.timing_label = QLabel()
-        self.timing_label.setObjectName("note")
-        self.timing_label.setWordWrap(True)
+        self.timing_label = _note("")
         form.addRow("Name", self.name_edit)
-        form.addRow("Style pack", self.pack_combo)
+        form.addRow("Style pack", pack_row)
         form.addRow("BPM", self.bpm_spin)
         form.addRow("Loop length", self.bars_combo)
         lv.addLayout(form)
@@ -113,8 +147,8 @@ class MainWindow(QMainWindow):
         self.layer_list.itemChanged.connect(self._on_item_changed)
         lv.addWidget(self.layer_list, 1)
         add_row = QHBoxLayout()
-        for kind, label in (("footage", "+ Footage"), ("generator", "+ Generator"),
-                            ("overlay", "+ Logo / text")):
+        for kind, label in (("footage", "+ Video"), ("photo", "+ Photo"),
+                            ("generator", "+ Generator"), ("overlay", "+ Logo/text")):
             b = QPushButton(label)
             b.clicked.connect(lambda _c=False, k=kind: self._add_layer(k))
             add_row.addWidget(b)
@@ -129,10 +163,27 @@ class MainWindow(QMainWindow):
             b.clicked.connect(fn)
             edit_row.addWidget(b)
         lv.addLayout(edit_row)
-        left.setMinimumWidth(300)
-        split.addWidget(left)
 
-        # Center: preview + transport
+        lv.addWidget(_heading("Presets"))
+        self.preset_combo = QComboBox()
+        self.preset_combo.setToolTip("Built-in looks for each pack, plus the ones you save")
+        lv.addWidget(self.preset_combo)
+        prow = QHBoxLayout()
+        for label, tip, fn in (("Load", "Replace the layers with this preset (tempo/audio stay)",
+                                self._preset_load),
+                               ("Save as…", "Save the current layers as a preset", self._preset_save),
+                               ("Duplicate", "Copy this preset so you can change it",
+                                self._preset_duplicate),
+                               ("Delete", "Delete one of your presets", self._preset_delete)):
+            b = QPushButton(label)
+            b.setToolTip(tip)
+            b.clicked.connect(fn)
+            prow.addWidget(b)
+        lv.addLayout(prow)
+        left.setMinimumWidth(330)
+        return left
+
+    def _build_center(self) -> QWidget:
         center = QWidget()
         cv = QVBoxLayout(center)
         self.preview = QLabel()
@@ -141,6 +192,7 @@ class MainWindow(QMainWindow):
         self.preview.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         self.preview.setStyleSheet("background:#000;")
         cv.addWidget(self.preview, 1)
+
         tr = QHBoxLayout()
         self.play_btn = QPushButton("Pause")
         self.play_btn.setFixedWidth(70)
@@ -151,9 +203,63 @@ class MainWindow(QMainWindow):
         self.scrub.sliderPressed.connect(lambda: self._scrub_to(self.scrub.value()))
         tr.addWidget(self.scrub, 1)
         self.pos_label = QLabel()
-        self.pos_label.setMinimumWidth(150)
+        self.pos_label.setMinimumWidth(210)
         tr.addWidget(self.pos_label)
         cv.addLayout(tr)
+
+        # Audio row
+        ar = QHBoxLayout()
+        ar.addWidget(QLabel("Audio"))
+        self.audio_name = QLineEdit()
+        self.audio_name.setReadOnly(True)
+        self.audio_name.setPlaceholderText("No track: choose an MP3 / WAV to hear it with the loop")
+        ar.addWidget(self.audio_name, 1)
+        b = QPushButton("Choose…")
+        b.clicked.connect(self._choose_audio)
+        ar.addWidget(b)
+        b = QPushButton("Clear")
+        b.clicked.connect(lambda: self._set_audio("source", ""))
+        ar.addWidget(b)
+        ar.addWidget(QLabel("Bar 1 at"))
+        self.offset_spin = QDoubleSpinBox()
+        self.offset_spin.setRange(0, 3600)
+        self.offset_spin.setDecimals(2)
+        self.offset_spin.setSuffix(" s")
+        self.offset_spin.setKeyboardTracking(False)
+        self.offset_spin.setToolTip(AUDIO.params[1].help)
+        self.offset_spin.valueChanged.connect(lambda v: self._set_audio("offset", float(v)))
+        ar.addWidget(self.offset_spin)
+        b = QToolButton()
+        b.setText("Set to now")
+        b.setToolTip("Make the moment you're hearing bar 1. Pause right on a downbeat "
+                     "(e.g. the drop), then click.")
+        b.clicked.connect(self._offset_from_playhead)
+        ar.addWidget(b)
+        self.volume = QSlider(Qt.Horizontal)
+        self.volume.setRange(0, 100)
+        self.volume.setFixedWidth(80)
+        self.volume.setToolTip("Preview volume")
+        self.volume.valueChanged.connect(lambda v: self._set_audio("volume", v / 100))
+        ar.addWidget(self.volume)
+        cv.addLayout(ar)
+        ar2 = QHBoxLayout()
+        self.audio_status = _note("")
+        ar2.addWidget(self.audio_status, 1)
+        for label, tip, fn in (
+                ("Detect BPM + beat", "Measure the track's tempo and put bar 1 on a beat",
+                 self._detect_tempo),
+                ("◀ 1 beat", "Move bar 1 one beat earlier (if the visuals' bar 1 isn't the "
+                             "track's downbeat)", lambda: self._nudge_beats(-1)),
+                ("1 beat ▶", "Move bar 1 one beat later", lambda: self._nudge_beats(1))):
+            b = QToolButton()
+            b.setText(label)
+            b.setToolTip(tip)
+            b.clicked.connect(lambda _c=False, fn=fn: fn())
+            ar2.addWidget(b)
+        self.meters = Meters()
+        ar2.addWidget(self.meters)
+        cv.addLayout(ar2)
+
         opts = QHBoxLayout()
         opts.addWidget(QLabel("Preview format"))
         self.format_combo = QComboBox()
@@ -172,15 +278,7 @@ class MainWindow(QMainWindow):
         export_btn.clicked.connect(self._export)
         opts.addWidget(export_btn)
         cv.addLayout(opts)
-        split.addWidget(center)
-
-        # Right: inspector
-        self.inspector = QScrollArea()
-        self.inspector.setWidgetResizable(True)
-        self.inspector.setMinimumWidth(400)
-        split.addWidget(self.inspector)
-        split.setSizes([320, 760, 420])
-        split.setStretchFactor(1, 1)
+        return center
 
     def _build_menus(self):
         def act(menu, text, shortcut, fn):
@@ -198,8 +296,8 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         act(m, "Export…", "Ctrl+E", self._export)
         m = self.menuBar().addMenu("Edit")
-        self.undo_act = act(m, "Undo", QKeySequence.Undo, self._undo)
-        self.redo_act = act(m, "Redo", QKeySequence.Redo, self._redo)
+        act(m, "Undo", QKeySequence.Undo, self._undo)
+        act(m, "Redo", QKeySequence.Redo, self._redo)
         tb = self.addToolBar("Main")
         tb.setMovable(False)
         for label, fn in (("New", self._new), ("Open", self._open), ("Save", self._save),
@@ -251,10 +349,13 @@ class MainWindow(QMainWindow):
         self._burst.stop()
         if not src:
             return
+        old_audio = self.project["audio"]["source"]
         dst.append(copy.deepcopy(self.project))
         self.project = src.pop()
         if not self._layer() and self.selected != GLOBAL:
             self.selected = self.project["layers"][-1]["id"] if self.project["layers"] else GLOBAL
+        if self.project["audio"]["source"] != old_audio:
+            self.player.load(self.project["audio"]["source"])
         self._set_modified(True)
         self._mark_dirty()
         self._rebuild_all()
@@ -267,6 +368,145 @@ class MainWindow(QMainWindow):
         self._refresh_timing()
         if key == "name":
             self._set_modified(True)
+
+    # ------------------------------------------------------------- audio ---
+
+    def _choose_audio(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Choose a track", self.last_media_dir,
+                                              AUDIO.params[0].file_filter)
+        if path:
+            self.last_media_dir = str(Path(path).parent)
+            self._set_audio("source", path)
+
+    def _set_audio(self, key, value):
+        a = self.project["audio"]
+        if a.get(key) == value:
+            return
+        self._checkpoint(merge_key=None if key == "source" else ("audio", key))
+        a[key] = value
+        if key == "source":
+            self.player.load(value)
+        if key == "volume":
+            self.player.volume = value
+        self._refresh_audio_row()
+
+    def _offset_from_playhead(self):
+        if self.player.ready:
+            self._set_audio("offset", round(self.player.position(), 3))
+            self.offset_spin.blockSignals(True)
+            self.offset_spin.setValue(self.project["audio"]["offset"])
+            self.offset_spin.blockSignals(False)
+
+    def _refresh_audio_row(self):
+        a = self.project["audio"]
+        for w in (self.offset_spin, self.volume):
+            w.blockSignals(True)
+        self.audio_name.setText(Path(a["source"]).name if a["source"] else "")
+        self.audio_name.setToolTip(a["source"])
+        self.offset_spin.setValue(a["offset"])
+        self.volume.setValue(round(a["volume"] * 100))
+        for w in (self.offset_spin, self.volume):
+            w.blockSignals(False)
+        self.player.volume = a["volume"]
+        st = self.player.status
+        if not a["source"]:
+            text = ""
+        elif st == "loading":
+            text = "Loading track…"
+        elif st == "analyzing":
+            text = "Analyzing the track (kick, mids, highs, hits, tempo)…"
+        elif st == "ready" and self.player.track:
+            d = self.player.track.duration
+            text = (f"{int(d // 60)}:{int(d % 60):02d} loaded · playing at {self.project['bpm']:g} BPM "
+                    f"· bar 1 at {self.project['audio']['offset']:.2f}s")
+        else:
+            text = st
+        self.audio_status.setText(text)
+
+    def _detect_tempo(self):
+        f = self.player.features
+        if f is None:
+            self.statusBar().showMessage("Load a track first (and wait for analysis)", 4000)
+            return
+        bpm = f.bpm
+        while bpm < BPM_MIN:
+            bpm *= 2
+        while bpm > BPM_MAX:
+            bpm /= 2
+        self._checkpoint()
+        self.project["bpm"] = round(bpm, 1)
+        self.project["audio"]["offset"] = round(f.beat_offset, 3)
+        self._rebuild_all()
+        self.statusBar().showMessage(
+            f"Detected {bpm:g} BPM, first beat at {f.beat_offset:.2f}s. If bar 1 lands on the "
+            f"wrong beat, use the beat buttons, or 'Set to now' on the drop.", 9000)
+
+    def _nudge_beats(self, n: int):
+        beat = 60.0 / self.project["bpm"]
+        off = self.project["audio"]["offset"] + n * beat
+        if off < 0:
+            off += 4 * beat
+        self._set_audio("offset", round(off, 3))
+        self._refresh_audio_row()
+
+    def _edit_mod(self, get):
+        """Open the 'make it move' dialog for one control of the dict `get()`."""
+        def edit(p, spec):
+            def apply(new_spec):
+                mods = dict(get().get("mods") or {})
+                if new_spec is None:
+                    mods.pop(p.key, None)
+                else:
+                    mods[p.key] = new_spec
+                self._checkpoint(merge_key=("mod", self.selected, id(get), p.key))
+                get()["mods"] = mods
+            dlg = ModDialog(p, spec, apply, has_audio=self.player.features is not None, parent=self)
+            dlg.exec()
+            return dlg.result_spec
+        return edit
+
+    def _melt_photo(self, layer_id: str):
+        layer = self._layer(layer_id)
+        if any(e["type"] == "melt" for e in layer["effects"]):
+            self.statusBar().showMessage("This photo already has Melt & smudge", 4000)
+            return
+        self._checkpoint()
+        layer["effects"].insert(0, proj.new_effect("melt", self.project["pack"]))
+        layer["params"]["motion"] = "still"       # so it molds back to exactly the same picture
+        QTimer.singleShot(0, self._rebuild_inspector)
+
+    def _make_room(self, overlay_id: str):
+        """Add 'Around the logo' to every visible layer under this logo."""
+        layers = self.project["layers"]
+        idx = next(i for i, l in enumerate(layers) if l["id"] == overlay_id)
+        targets = [l for l in layers[:idx] if l["visible"] and l["type"] != "overlay"
+                   and not any(e["type"] == "logo_space" for e in l["effects"])]
+        if not targets:
+            self.statusBar().showMessage("Every layer under this logo already makes room for it", 4000)
+            return
+        self._checkpoint()
+        for l in targets:
+            l["effects"].append(proj.new_effect("logo_space", self.project["pack"]))
+        self.statusBar().showMessage(f"Added 'Around the logo' to {len(targets)} layer(s) below. "
+                                     f"Tune it in each layer's effects.", 6000)
+
+    def _track_window(self, t):
+        """(Features, where this pass of the loop starts in the track, loop length)."""
+        if not self._audio_active() or self.player.features is None:
+            return None
+        offset = self.project["audio"]["offset"]
+        loop_s = t.beats * 60.0 / self.project["bpm"]
+        into_loop = self.frame / t.frames * loop_s
+        n = round((self.player.position() - offset - into_loop) / loop_s)
+        return self.player.features, offset + n * loop_s, loop_s
+
+    def _audio_active(self) -> bool:
+        return self.player.ready and bool(self.project["audio"]["source"])
+
+    def _sync_audio_to_frame(self):
+        a, t = self.project["audio"], self._timing()
+        self.player.seek(track_time(self.frame, self.player.position(), a["offset"],
+                                    self.project["bpm"], t.beats, t.frames))
 
     # ----------------------------------------------------------- rebuild ---
 
@@ -282,7 +522,9 @@ class MainWindow(QMainWindow):
         for w in (self.name_edit, self.pack_combo, self.bpm_spin, self.bars_combo, self.format_combo):
             w.blockSignals(False)
         self._refresh_timing()
+        self._refresh_audio_row()
         self._rebuild_layers()
+        self._rebuild_presets()
         self._rebuild_inspector()
 
     def _refresh_timing(self):
@@ -322,10 +564,9 @@ class MainWindow(QMainWindow):
         v.setSpacing(10)
         if self.selected == GLOBAL:
             v.addWidget(_heading("Global effects"))
-            v.addWidget(_note("Applied to the whole frame after all layers are stacked."))
-            for key in EFFECT_ORDER:
-                v.addWidget(self._box(EFFECTS[key],
-                                      lambda k=key: self.project["global_effects"][k]))
+            v.addWidget(_note("Applied, top to bottom, to the whole frame after all layers "
+                              "are stacked."))
+            self._effects_ui(v, lambda: self.project["global_effects"], "global")
         else:
             layer = self._layer()
             if layer:
@@ -338,42 +579,150 @@ class MainWindow(QMainWindow):
         lid = layer["id"]
         L = lambda: self._layer(lid)
         kind = layer["type"]
-        if kind == "footage":
-            v.addWidget(self._box(FOOTAGE, lambda: L()["params"], rebuild_on={"source"}))
-            self._clip_label = _note("")
-            v.addWidget(self._clip_label)
-            self._update_clip_label()
+        if kind in ("footage", "photo"):
+            section = FOOTAGE if kind == "footage" else PHOTO
+            v.addWidget(self._box(section, lambda: L()["params"], rebuild_on={"source"}))
+            if kind == "footage":
+                self._clip_label = _note("")
+                v.addWidget(self._clip_label)
+                self._update_clip_label()
             aspect = self._aspect()
             v.addWidget(self._box(
                 FRAMING, lambda: L()["framing"][self._aspect()], title=f"Framing ({aspect})",
-                note=f"Saved separately per aspect. Switch 'Preview format' to frame "
-                     f"other shapes, e.g. 9:16 for Reels."))
+                note="Saved separately per aspect. Switch 'Preview format' to frame "
+                     "other shapes, e.g. 9:16 for Reels."))
+            if kind == "photo":
+                melt = QPushButton("Melt this photo")
+                melt.setToolTip("The photo smears out along swirling paths and molds back along "
+                                "the same paths, surging on each pulse of the music")
+                melt.clicked.connect(lambda _c=False: self._melt_photo(lid))
+                v.addWidget(melt)
         elif kind == "generator":
+            p = layer["params"]
+            colors = palettes.resolve(p)
             v.addWidget(self._box(generator_section(), lambda: L()["params"],
-                                  rebuild_on={"shader"}))
-            gen = generators()[layer["params"]["shader"]]
+                                  rebuild_on={"shader"} | PALETTE_KEYS,
+                                  hidden=palette_hidden(p),
+                                  footer=self._palette_footer(colors, lid)))
+            gen = generators()[p["shader"]]
+            hidden = {q.key for q in gen.section.params if q.kind == "color"} if colors else set()
             v.addWidget(self._box(gen.section,
                                   lambda: L()["params"]["shader_params"][L()["params"]["shader"]],
-                                  title=f"{gen.name} settings"))
+                                  title=f"{gen.name} settings", hidden=hidden,
+                                  note="Colors come from the palette above." if colors else ""))
             if lid in self.engine.errors:
                 err = QPlainTextEdit(self.engine.errors[lid])
                 err.setReadOnly(True)
                 v.addWidget(err)
         elif kind == "overlay":
             mode = layer["params"]["mode"]
-            hidden = {"text", "font", "color"} if mode == "image" else {"source"}
+            hidden = {"text", "font", "color"} if mode == "image" else {"source", "anchor"}
             v.addWidget(self._box(OVERLAY, lambda: L()["params"], rebuild_on={"mode"},
                                   hidden=hidden))
+            room = QPushButton("Make room for this logo")
+            room.setToolTip("Layers underneath bend, ripple and calm down around the logo so it "
+                            "stays readable (adds the 'Around the logo' effect to them)")
+            room.clicked.connect(lambda _c=False: self._make_room(lid))
+            v.addWidget(room)
         v.addWidget(self._box(LAYER_COMMON, lambda: L()["layer"]))
         v.addWidget(_heading("Layer effects"))
-        for key in EFFECT_ORDER:
-            v.addWidget(self._box(EFFECTS[key], lambda k=key: L()["effects"][k]))
+        self._effects_ui(v, lambda: L()["effects"], lid)
 
-    def _box(self, section, get, title=None, rebuild_on=frozenset(), hidden=frozenset(), note=""):
+    def _palette_footer(self, colors, layer_id) -> QWidget | None:
+        if not colors:
+            return None
+        w = QWidget()
+        h = QHBoxLayout(w)
+        h.setContentsMargins(0, 4, 0, 0)
+        h.addWidget(Swatches(colors), 1)
+        if layer_id:
+            b = QToolButton()
+            b.setText("Copy to my colors")
+            b.setToolTip("Switch to manual colors, starting from this palette, so you can tweak them")
+            b.clicked.connect(lambda: self._bake_palette(layer_id))
+            h.addWidget(b)
+        return w
+
+    def _bake_palette(self, layer_id):
+        layer = self._layer(layer_id)
+        colors = palettes.resolve(layer["params"])
+        if not colors:
+            return
+        self._checkpoint()
+        gen = generators()[layer["params"]["shader"]]
+        keys = [q.key for q in gen.section.params if q.kind == "color"]
+        layer["params"]["shader_params"][gen.key].update(zip(keys, palettes.assign(colors, len(keys))))
+        layer["params"]["palette_source"] = "manual"
+        QTimer.singleShot(0, self._rebuild_inspector)
+
+    def _effects_ui(self, v: QVBoxLayout, get_list, owner: str):
+        effects = get_list()
+        if not effects:
+            v.addWidget(_note("No effects yet. Effects run top to bottom."))
+        for fx in effects:
+            fid = fx["id"]
+            get = lambda fid=fid: next(e for e in get_list() if e["id"] == fid)
+            hidden, footer, note, rebuild = set(), None, "", frozenset()
+            if fx["type"] == "palette":
+                hidden = palette_hidden(fx)
+                footer = self._palette_footer(palettes.resolve(fx), None)
+                rebuild = PALETTE_KEYS
+            elif fx["type"] == "melt":
+                rebuild = frozenset({"drive"})
+                if fx["drive"] != "beat":
+                    hidden = {"pulse_rate"}
+                    if self.player.features is None:
+                        note = "No track loaded yet, so it's pulsing on the beat grid."
+            v.addWidget(self._box(
+                EFFECTS[fx["type"]], get, hidden=hidden, footer=footer, note=note,
+                rebuild_on=rebuild,
+                collapse_key=fid,
+                extra_buttons=[("↑", "Move up (runs earlier)", lambda f=fid: self._fx_move(get_list, f, -1)),
+                               ("↓", "Move down (runs later)", lambda f=fid: self._fx_move(get_list, f, 1)),
+                               ("✕", "Remove effect", lambda f=fid: self._fx_remove(get_list, f))]))
+        row = QHBoxLayout()
+        combo = QComboBox()
+        for heading, keys in EFFECT_GROUPS:
+            combo.addItem(f"— {heading} —")
+            combo.model().item(combo.count() - 1).setEnabled(False)
+            for key in keys:
+                combo.addItem("   " + EFFECTS[key].title, key)
+        combo.setCurrentIndex(1)
+        row.addWidget(combo, 1)
+        add = QPushButton("Add effect")
+        add.clicked.connect(lambda: combo.currentData() and self._fx_add(get_list, combo.currentData()))
+        row.addWidget(add)
+        holder = QWidget()
+        holder.setLayout(row)
+        v.addWidget(holder)
+
+    def _fx_add(self, get_list, kind):
+        self._checkpoint()
+        get_list().append(proj.new_effect(kind, self.project["pack"]))
+        QTimer.singleShot(0, self._rebuild_inspector)
+
+    def _fx_move(self, get_list, fid, d):
+        lst = get_list()
+        i = next(i for i, e in enumerate(lst) if e["id"] == fid)
+        j = i + d
+        if 0 <= j < len(lst):
+            self._checkpoint()
+            lst[i], lst[j] = lst[j], lst[i]
+            QTimer.singleShot(0, self._rebuild_inspector)
+
+    def _fx_remove(self, get_list, fid):
+        self._checkpoint()
+        lst = get_list()
+        lst[:] = [e for e in lst if e["id"] != fid]
+        QTimer.singleShot(0, self._rebuild_inspector)
+
+    def _box(self, section, get, title=None, rebuild_on=frozenset(), hidden=frozenset(),
+             note="", footer=None, extra_buttons=(), collapse_key=None):
         def on_change(key, value):
             if get().get(key) == value:
                 return
-            merge = None if key in rebuild_on else (self.selected, section.key, title, key)
+            merge = None if key in rebuild_on else (self.selected, section.key, title, key,
+                                                    collapse_key)
             self._checkpoint(merge_key=merge)
             get()[key] = value
             if key in rebuild_on:
@@ -384,11 +733,15 @@ class MainWindow(QMainWindow):
             get().update(values)
             QTimer.singleShot(0, self._rebuild_inspector)
 
-        def start_dir():
-            return self.last_media_dir
+        ckey = collapse_key or (self.selected, section.key, title)
+
+        def on_collapse(c):
+            (self._collapsed.add if c else self._collapsed.discard)(ckey)
 
         return SectionBox(section, get, on_change, on_replace, title=title, hidden=hidden,
-                          start_dir=start_dir, note=note)
+                          start_dir=lambda: self.last_media_dir, note=note, footer=footer,
+                          extra_buttons=extra_buttons, collapsed=ckey in self._collapsed,
+                          on_collapse=on_collapse, edit_mod=self._edit_mod(get))
 
     def _after_structural_change(self, key, value):
         layer = self._layer()
@@ -401,13 +754,16 @@ class MainWindow(QMainWindow):
                 if layer["name"] in auto_names:
                     self.project["layers"][idx]["name"] = gens[value].name
                     QTimer.singleShot(0, self._rebuild_layers)
-            if key == "source" and value:
+            if key in ("source", "palette_image") and value:
                 self.last_media_dir = str(Path(value).parent)
+            if key == "source" and value:
                 if layer["type"] == "footage":
                     self.feeds.request(value)
-                    if layer["name"] == "Footage":
-                        self.project["layers"][idx]["name"] = Path(value).stem
-                        QTimer.singleShot(0, self._rebuild_layers)
+                if layer["name"] in ("Footage", "Photo", "Video"):
+                    self.project["layers"][idx]["name"] = Path(value).stem
+                    QTimer.singleShot(0, self._rebuild_layers)
+        elif key == "palette_image" and value:
+            self.last_media_dir = str(Path(value).parent)
         QTimer.singleShot(0, self._rebuild_inspector)
 
     def _update_clip_label(self):
@@ -465,9 +821,7 @@ class MainWindow(QMainWindow):
 
     def _add_layer(self, kind: str):
         self._checkpoint()
-        layer = proj.new_layer(kind)
-        if kind == "overlay" and proj.DEFAULT_LOGO.exists():
-            layer["params"]["source"] = str(proj.DEFAULT_LOGO)
+        layer = proj.new_layer(kind, self.project["pack"])
         idx = len(self.project["layers"])
         cur = self._layer()
         if cur is not None:
@@ -497,6 +851,8 @@ class MainWindow(QMainWindow):
         dup = copy.deepcopy(layer)
         dup["id"] = proj.new_layer(layer["type"])["id"]
         dup["name"] = layer["name"] + " copy"
+        for fx in dup["effects"]:
+            fx["id"] = proj.new_effect(fx["type"])["id"]
         self.project["layers"].insert(self.project["layers"].index(layer) + 1, dup)
         self.selected = dup["id"]
         self._rebuild_layers()
@@ -514,6 +870,92 @@ class MainWindow(QMainWindow):
         self._rebuild_layers()
         self._rebuild_inspector()
 
+    def _apply_pack_palette(self):
+        pack = self.project["pack"]
+        name = PACK_DEFAULTS[pack]["palette"]
+        self._checkpoint()
+        for layer in self.project["layers"]:
+            if layer["type"] == "generator":
+                layer["params"].update(palette_source="pack", palette_name=name)
+            for fx in layer["effects"]:
+                if fx["type"] == "palette":
+                    fx.update(palette_source="pack", palette_name=name)
+        for fx in self.project["global_effects"]:
+            if fx["type"] == "palette":
+                fx.update(palette_source="pack", palette_name=name)
+        self._rebuild_inspector()
+        self.statusBar().showMessage(f"Using the '{name}' palette everywhere", 4000)
+
+    # ----------------------------------------------------------- presets ---
+
+    def _rebuild_presets(self, select: Path | None = None):
+        self.preset_combo.clear()
+        self._presets = proj.list_presets()
+        for p in self._presets:
+            pack = dict(PACKS)[p["pack"]] if p["pack"] in dict(PACKS) else p["pack"]
+            self.preset_combo.addItem(f"{p['name']}   ·  {pack}{'' if p['builtin'] else '  (mine)'}",
+                                      str(p["path"]))
+        if select:
+            self.preset_combo.setCurrentIndex(self.preset_combo.findData(str(select)))
+
+    def _current_preset(self) -> dict | None:
+        path = self.preset_combo.currentData()
+        return next((p for p in self._presets if str(p["path"]) == path), None)
+
+    def _preset_load(self):
+        p = self._current_preset()
+        if not p:
+            return
+        self._checkpoint()
+        self.project = proj.apply_preset(self.project, p["path"])
+        self.selected = self.project["layers"][-1]["id"] if self.project["layers"] else GLOBAL
+        for layer in self.project["layers"]:
+            if layer["type"] == "footage" and layer["params"]["source"]:
+                self.feeds.request(layer["params"]["source"])
+        self._rebuild_all()
+
+    def _ask_name(self, title: str, default: str) -> str | None:
+        name, ok = QInputDialog.getText(self, title, "Preset name:", text=default)
+        name = name.strip()
+        if not ok or not name:
+            return None
+        target = proj.USER_PRESET_DIR / f"{proj.slug(self.project['pack'])}__{proj.slug(name)}.json"
+        if target.exists() and QMessageBox.question(
+                self, "Replace preset?", f"You already have a preset called '{name}'. Replace it?"
+        ) != QMessageBox.Yes:
+            return None
+        return name
+
+    def _preset_save(self):
+        name = self._ask_name("Save preset", self.project["name"])
+        if name:
+            path = proj.save_preset(self.project, name)
+            self._rebuild_presets(select=path)
+            self.statusBar().showMessage(f"Saved preset '{name}'", 3000)
+
+    def _preset_duplicate(self):
+        p = self._current_preset()
+        if not p:
+            return
+        name = self._ask_name("Duplicate preset", p["name"] + " copy")
+        if name:
+            data = proj.apply_preset(self.project, p["path"])
+            path = proj.save_preset(data, name)
+            self._rebuild_presets(select=path)
+
+    def _preset_delete(self):
+        p = self._current_preset()
+        if not p:
+            return
+        if p["builtin"]:
+            QMessageBox.information(self, "Built-in preset",
+                                    "Built-in presets can't be deleted. Duplicate one to make "
+                                    "your own version.")
+            return
+        if QMessageBox.question(self, "Delete preset", f"Delete '{p['name']}'?") == QMessageBox.Yes:
+            Path(p["path"]).unlink(missing_ok=True)
+            self._rebuild_presets()
+
     # ----------------------------------------------------------- preview ---
 
     def _on_format(self, _i):
@@ -527,10 +969,18 @@ class MainWindow(QMainWindow):
         self.playing = not self.playing
         self._origin = (time.perf_counter(), self.frame)
         self.play_btn.setText("Pause" if self.playing else "Play")
+        if self._audio_active():
+            if self.playing:
+                self._sync_audio_to_frame()
+                self.player.play()
+            else:
+                self.player.pause()
 
     def _scrub_to(self, value):
         self.frame = float(value)
         self._origin = (time.perf_counter(), self.frame)
+        if self._audio_active():
+            self._sync_audio_to_frame()
         self._mark_dirty()
 
     def _preview_size(self) -> tuple[int, int]:
@@ -547,8 +997,20 @@ class MainWindow(QMainWindow):
             self._feeds_version = self.feeds.version
             self._update_clip_label()
             self._dirty = True
+        if self.player.version != self._audio_version:
+            self._audio_version = self.player.version
+            self._refresh_audio_row()
+            if self._audio_active() and self.playing:
+                self._sync_audio_to_frame()
+                self.player.play()
+        audio = self._audio_active() and self.playing
         if self.playing:
-            self.frame = (self._origin[1] + (now - self._origin[0]) * FPS) % t.frames
+            if audio:   # the music is the clock
+                a = self.project["audio"]
+                self.frame = loop_frame(self.player.position(), a["offset"], self.project["bpm"],
+                                        t.beats, t.frames)
+            else:
+                self.frame = (self._origin[1] + (now - self._origin[0]) * FPS) % t.frames
             due = now - self._last_render >= 1.0 / fps
         else:
             due = False
@@ -559,13 +1021,15 @@ class MainWindow(QMainWindow):
         size = self._preview_size()
         try:
             with self.engine.ctx:
+                levels = self.player.levels() if self._audio_active() else None
                 final = self.engine.render(self.project, self.frame, size, self._aspect(),
-                                           self.feeds, t)
+                                           self.feeds, t, levels, self._track_window(t))
                 data = self.engine.read_rgb(final)
         except Exception as e:
             traceback.print_exc()
             self.statusBar().showMessage(f"Preview error: {e}", 5000)
             return
+        self.meters.set_values(levels)
         img = QImage(data, size[0], size[1], size[0] * 3, QImage.Format_RGB888).copy()
         pix = QPixmap.fromImage(img).scaled(self.preview.size(), Qt.KeepAspectRatio,
                                             Qt.SmoothTransformation)
@@ -574,9 +1038,13 @@ class MainWindow(QMainWindow):
         self.scrub.setValue(int(self.frame))
         self.scrub.blockSignals(False)
         beat = t.beat_position(self.frame)
-        self.pos_label.setText(f"bar {int(beat // 4) + 1}/{t.bars}  ·  beat {int(beat % 4) + 1}")
-        if self.selected in self.engine.errors:
-            self.statusBar().showMessage("Shader error on this layer (see inspector)", 2000)
+        text = f"bar {int(beat // 4) + 1}/{t.bars}  ·  beat {int(beat % 4) + 1}"
+        if self._audio_active():
+            pos = self.player.position()
+            text += f"  ·  track {int(pos // 60)}:{pos % 60:04.1f}"
+        self.pos_label.setText(text)
+        if self.selected in self.engine.errors or "global" in self.engine.errors:
+            self.statusBar().showMessage("Shader error (see inspector / terminal)", 2000)
 
     # -------------------------------------------------------------- files ---
 
@@ -600,12 +1068,13 @@ class MainWindow(QMainWindow):
         for layer in project["layers"]:
             if layer["type"] == "footage" and layer["params"]["source"]:
                 self.feeds.request(layer["params"]["source"])
+        self.player.load(project["audio"]["source"])
         self._set_modified(False)
         self._rebuild_all()
 
     def _new(self):
         if self._confirm_discard():
-            self._load_project(proj.new_project(), None)
+            self._load_project(proj.new_project(self.project["pack"]), None)
 
     def _open(self):
         if not self._confirm_discard():
@@ -644,6 +1113,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         if self._confirm_discard():
+            self.player.stop_stream()
             e.accept()
         else:
             e.ignore()
