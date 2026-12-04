@@ -15,11 +15,22 @@ export const FIRST_DECISION_WEEK = 3;
 export interface WeighIn {
   date: IsoDate;
   weightLb: number;
+  /** Defaults to true. Fed readings are offset down and half-weighted. */
+  fasted?: boolean;
 }
 
-export interface EmaPoint extends WeighIn {
+export interface EmaPoint {
+  date: IsoDate;
+  /** The reading as logged. */
+  weightLb: number;
+  /** The value fed into the trend (offset applied for fed-only days). */
+  trendLb: number;
+  fasted: boolean;
   ema: number;
 }
+
+export const DEFAULT_FED_OFFSET_LB = 1.5;
+export const FED_WEIGHT = 0.5;
 
 /** Holiday plus the 2 days after it are left out of trend decisions. */
 export function excludedDates(holidays: IsoDate[]): Set<IsoDate> {
@@ -28,14 +39,42 @@ export function excludedDates(holidays: IsoDate[]): Set<IsoDate> {
   return out;
 }
 
-/** Exponential moving average over weigh-ins in date order. */
-export function ema(points: WeighIn[], alpha = EMA_ALPHA, exclude: Set<IsoDate> = new Set()): EmaPoint[] {
-  const sorted = points.filter((p) => !exclude.has(p.date)).sort((a, b) => a.date.localeCompare(b.date));
+/**
+ * One reading per day for the trend. Fasted wins. A fed-only day counts,
+ * adjusted down by `fedOffsetLb`, at half weight in the moving average.
+ */
+export function dailyReadings(points: WeighIn[], fedOffsetLb = DEFAULT_FED_OFFSET_LB) {
+  const byDate = new Map<IsoDate, WeighIn[]>();
+  for (const p of points) byDate.set(p.date, [...(byDate.get(p.date) ?? []), p]);
+  return [...byDate.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, list]) => {
+      const fasted = list.find((p) => p.fasted !== false);
+      const pick = fasted ?? list[0];
+      const isFasted = Boolean(fasted);
+      return {
+        date,
+        weightLb: pick.weightLb,
+        trendLb: isFasted ? pick.weightLb : pick.weightLb - fedOffsetLb,
+        fasted: isFasted,
+        weight: isFasted ? 1 : FED_WEIGHT,
+      };
+    });
+}
+
+/** Exponential moving average (alpha 0.25) over daily readings. Fed-only days move it half as much. */
+export function ema(
+  points: WeighIn[],
+  alpha = EMA_ALPHA,
+  exclude: Set<IsoDate> = new Set(),
+  fedOffsetLb = DEFAULT_FED_OFFSET_LB,
+): EmaPoint[] {
   const out: EmaPoint[] = [];
   let prev: number | null = null;
-  for (const p of sorted) {
-    const v: number = prev == null ? p.weightLb : alpha * p.weightLb + (1 - alpha) * prev;
-    out.push({ ...p, ema: v });
+  for (const p of dailyReadings(points.filter((x) => !exclude.has(x.date)), fedOffsetLb)) {
+    const a = alpha * p.weight;
+    const v: number = prev == null ? p.trendLb : a * p.trendLb + (1 - a) * prev;
+    out.push({ date: p.date, weightLb: p.weightLb, trendLb: p.trendLb, fasted: p.fasted, ema: v });
     prev = v;
   }
   return out;
@@ -59,7 +98,10 @@ function mean(xs: number[]): number | null {
 }
 
 export interface WeekLoss {
+  /** Fasted weigh-ins this week. Decisions need 4. */
   count: number;
+  /** All days with a reading, fed included. */
+  days: number;
   thisAvg: number | null;
   lastAvg: number | null;
   /** Positive = lost weight, as % of last week's average. */
@@ -72,11 +114,12 @@ export function weekLoss(points: EmaPoint[], monday: IsoDate): WeekLoss {
   const cur = weekPoints(points, monday);
   const thisAvg = mean(cur.map((p) => p.ema));
   const lastAvg = mean(weekPoints(points, addDays(monday, -7)).map((p) => p.ema));
+  const count = cur.filter((p) => p.fasted).length;
   if (thisAvg == null || lastAvg == null) {
-    return { count: cur.length, thisAvg, lastAvg, lossPct: null, changeLb: null };
+    return { count, days: cur.length, thisAvg, lastAvg, lossPct: null, changeLb: null };
   }
   const changeLb = thisAvg - lastAvg;
-  return { count: cur.length, thisAvg, lastAvg, changeLb, lossPct: (-changeLb / lastAvg) * 100 };
+  return { count, days: cur.length, thisAvg, lastAvg, changeLb, lossPct: (-changeLb / lastAvg) * 100 };
 }
 
 export type Decision =
@@ -85,6 +128,7 @@ export type Decision =
   | "up"
   | "not_enough_data"
   | "adherence_gate"
+  | "cardio_gate"
   | "diet_break";
 
 export interface PortionInput {
@@ -101,6 +145,9 @@ export interface PortionInput {
   /** Largest e1RM drop over 3 weeks across tracked lifts, in %. */
   e1rmDropPct: number | null;
   isDeloadWeek: boolean;
+  /** At Level -3: % of Stairmaster days where the extra 10 min actually happened. */
+  extraCardioPct?: number | null;
+  fedOffsetLb?: number;
 }
 
 export interface PortionResult {
@@ -131,13 +178,16 @@ export function decidePortion(input: PortionInput): PortionResult {
   }
 
   const exclude = excludedDates(input.holidays);
-  const points = ema(input.weighIns, EMA_ALPHA, exclude);
+  const points = ema(input.weighIns, EMA_ALPHA, exclude, input.fedOffsetLb ?? DEFAULT_FED_OFFSET_LB);
   const monday = mondayOf(input.checkinDate);
   const cur = weekLoss(points, monday);
   if (cur.count < MIN_WEIGH_INS || cur.lossPct == null) {
+    const fed = cur.days - cur.count;
     return keep(
       "not_enough_data",
-      `Hold, not enough data. ${cur.count} usable weigh-ins this week, need ${MIN_WEIGH_INS}.`,
+      fed > 0
+        ? `Not enough fasted weigh-ins, holding. ${cur.count} fasted this week (${fed} fed), need ${MIN_WEIGH_INS}.`
+        : `Hold, not enough data. ${cur.count} usable weigh-ins this week, need ${MIN_WEIGH_INS}.`,
     );
   }
   const loss = cur.lossPct;
@@ -174,6 +224,13 @@ export function decidePortion(input: PortionInput): PortionResult {
       return keep(
         "adherence_gate",
         `${why} But meals were ${Math.round(input.adherencePct)}% on plan. Hit the plan first, no cut.`,
+        loss,
+      );
+    }
+    if (level <= MIN_LEVEL && input.extraCardioPct != null && input.extraCardioPct < ADHERENCE_GATE_PCT) {
+      return keep(
+        "cardio_gate",
+        `${why} Level -3 adds 10 min to every Stairmaster session, and you got it on ${Math.round(input.extraCardioPct)}% of days. Do the cardio before anything changes.`,
         loss,
       );
     }

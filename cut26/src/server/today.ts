@@ -11,12 +11,15 @@ import type { PortionLevel } from "@/plan/types";
 import {
   engineRowFor,
   finishedHistory,
+  getCardio,
   getDayLogs,
+  getMealLogs,
   getSettings,
   markSkipped,
   photosFor,
   allWeighIns,
   weekSessions,
+  type CardioRow,
   type DayLog,
   type EngineRow,
 } from "./store";
@@ -60,14 +63,19 @@ export interface TodayData {
   isRealToday: boolean;
   settings: Settings;
   level: LevelInfo;
-  weighIn: number | null;
+  /** Today's readings: fasted and/or fed. */
+  weighIns: { weightLb: number; fasted: boolean; weighedAt: number | null }[];
   lastWeighIn: { date: IsoDate; weightLb: number } | null;
+  meals: { slot: string; optionKey: string | null; customText: string | null; proteinG: number; eatenAt: number; source: "tap" | "manual" }[];
+  cardio: { type: CardioRow["type"]; minutes: number | null; completed: boolean } | null;
+  /** Today's session times (for the day scheduler and the plunge rule). */
+  workoutTimes: { startedAt: number | null; endedAt: number | null } | null;
   dayLog: DayLog | null;
   recovery: RecoveryFlag;
   queue: QueueResult | null;
   /** Session to preview (not started yet). */
   preview: SessionPlan | null;
-  existing: { id: number; status: string; lateStart: boolean } | null;
+  existing: { id: number; status: string; lateStart: boolean; startedAt: number | null; endedAt: number | null } | null;
   day1Photos: number;
   checkinDone: boolean;
 }
@@ -79,8 +87,11 @@ function empty(status: TodayData["dbStatus"], dbError?: string): TodayData {
     isRealToday: false,
     settings: settingDefaults,
     level: { level: 0, source: "default", reason: null, dietBreak: false, decision: null },
-    weighIn: null,
+    weighIns: [],
     lastWeighIn: null,
+    meals: [],
+    cardio: null,
+    workoutTimes: null,
     dayLog: null,
     recovery: { reduce: false, reason: null, text: "" },
     queue: null,
@@ -97,13 +108,15 @@ export async function getTodayData(date: IsoDate, now = new Date()): Promise<Tod
     const isRealToday = date === planDate(now);
     const settings = await getSettings();
     const start = settings.start_date;
-    const [engine, weights, logs, week, history, photos] = await Promise.all([
+    const [engine, weights, logs, week, history, photos, meals, cardio] = await Promise.all([
       engineRowFor(date),
       allWeighIns(),
       getDayLogs(addDays(date, -1), date),
       weekSessions(date),
       finishedHistory(addDays(date, -1)),
       photosFor(start),
+      getMealLogs(date, date),
+      getCardio(date, date),
     ]);
     const dayLog = logs.find((l) => l.date === date) ?? null;
     const yLog = logs.find((l) => l.date === addDays(date, -1)) ?? null;
@@ -122,6 +135,8 @@ export async function getTodayData(date: IsoDate, now = new Date()): Promise<Tod
             id: row.id,
             status: row.status,
             lateStart: row.startedAt ? localHour(row.startedAt) >= 21 : false,
+            startedAt: row.startedAt?.getTime() ?? null,
+            endedAt: row.endedAt?.getTime() ?? null,
           };
         }
       } else if (queue.serve) {
@@ -133,14 +148,26 @@ export async function getTodayData(date: IsoDate, now = new Date()): Promise<Tod
       }
     }
 
-    const before = weights.filter((w) => w.date < date);
+    const before = weights.filter((w) => w.date < date && w.fasted);
     return {
       dbStatus: "ok",
       isRealToday,
       settings,
       level: levelFrom(settings, engine),
-      weighIn: weights.find((w) => w.date === date)?.weightLb ?? null,
-      lastWeighIn: before.at(-1) ?? null,
+      weighIns: weights
+        .filter((w) => w.date === date)
+        .map((w) => ({ weightLb: w.weightLb, fasted: w.fasted, weighedAt: w.weighedAt?.getTime() ?? null })),
+      lastWeighIn: before.at(-1) ? { date: before.at(-1)!.date, weightLb: before.at(-1)!.weightLb } : null,
+      meals: meals.map((m) => ({
+        slot: m.slot,
+        optionKey: m.optionKey,
+        customText: m.customText,
+        proteinG: m.proteinG,
+        eatenAt: m.eatenAt.getTime(),
+        source: m.eatenAtSource,
+      })),
+      cardio: cardio[0] ? { type: cardio[0].type, minutes: cardio[0].minutes, completed: cardio[0].completed } : null,
+      workoutTimes: existing ? { startedAt: existing.startedAt, endedAt: existing.endedAt } : null,
       dayLog,
       recovery,
       queue,

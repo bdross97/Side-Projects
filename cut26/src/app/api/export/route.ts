@@ -13,6 +13,9 @@ const TABLES = {
   day_logs: schema.dayLogs,
   engine_state: schema.engineState,
   settings: schema.settings,
+  meal_logs: schema.mealLogs,
+  cardio_logs: schema.cardioLogs,
+  session_edits: schema.sessionEdits,
 } as const;
 type TableName = keyof typeof TABLES;
 

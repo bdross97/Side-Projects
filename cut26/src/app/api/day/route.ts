@@ -20,6 +20,12 @@ export const PATCH = route(async (req) => {
     if (!b.supplementsJson || typeof b.supplementsJson !== "object") throw new BadRequest("supplementsJson must be an object");
     patch.supplementsJson = b.supplementsJson as Record<string, boolean>;
   }
+  for (const k of ["saunaDone", "plungeDone"] as const) {
+    if (b[k] !== undefined) {
+      if (typeof b[k] !== "boolean") throw new BadRequest(`${k} must be true or false`);
+      patch[k] = b[k] as boolean;
+    }
+  }
   const nums: [keyof DayPatch, number, number][] = [
     ["waterStanleys", 0, 10],
     ["steps", 0, 100000],
@@ -28,7 +34,6 @@ export const PATCH = route(async (req) => {
     ["soreness", 1, 5],
     ["saunaMin", 0, 300],
     ["plungeMin", 0, 60],
-    ["contrastRounds", 0, 10],
   ];
   for (const [k, min, max] of nums) {
     const v = optNum(b[k], k, min, max);

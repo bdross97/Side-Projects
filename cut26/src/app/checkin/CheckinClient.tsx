@@ -41,6 +41,7 @@ export function CheckinClient({
   const [arm, setArm] = useState<number | null>(measurement?.armIn ?? null);
   const [thigh, setThigh] = useState<number | null>(measurement?.thighIn ?? null);
   const [more, setMore] = useState(Boolean(measurement?.chestIn || measurement?.armIn || measurement?.thighIn));
+  const [fed, setFed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ decision: Decision | null } | null>(null);
@@ -51,7 +52,7 @@ export function CheckinClient({
     const res = await send<{ decision: Decision | null }>(
       "/api/checkin",
       "POST",
-      { date, waistIn: waist, chestIn: chest, armIn: arm, thighIn: thigh },
+      { date, waistIn: waist, chestIn: chest, armIn: arm, thighIn: thigh, fasted: !fed },
       { queue: false },
     );
     setBusy(false);
@@ -127,6 +128,11 @@ export function CheckinClient({
               Add chest, arm, thigh
             </button>
           )}
+          <button type="button" role="switch" aria-checked={fed} onClick={() => setFed(!fed)} className="mt-3 flex min-h-12 w-full items-center justify-between gap-3 text-left">
+            <span className="text-bone">Ate or drank before this?</span>
+            <span className={`head flex h-9 w-20 items-center justify-center border-2 text-base ${fed ? "border-blood bg-blood text-bone" : "border-edge bg-slab-2 text-ash"}`}>{fed ? "Yes" : "No"}</span>
+          </button>
+          {fed && <p className="text-sm text-ash">Fed tape readings don&apos;t count toward milestones when a fasted one is within 3 days.</p>}
           {error && <p role="alert" className="mt-3 border-l-4 border-blood pl-3 text-bone">{error}</p>}
           <button type="button" disabled={busy || waist == null} onClick={submit} className="slam head mt-4 h-16 w-full border-2 border-blood bg-blood text-[24px] text-bone shadow-[4px_4px_0_#000] disabled:opacity-50">
             {busy ? "Saving..." : isSunday ? "Save and judge the week" : "Save"}

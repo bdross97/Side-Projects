@@ -66,7 +66,7 @@ export interface MilestoneContext extends Baseline {
   today: IsoDate;
   ema: EmaPoint[];
   weighInDates: Set<IsoDate>;
-  waists: { date: IsoDate; waistIn: number }[];
+  waists: { date: IsoDate; waistIn: number; fasted?: boolean }[];
   /** Best bench sets with dates. */
   benchSets: { date: IsoDate; weightLb: number; reps: number }[];
 }
@@ -119,7 +119,12 @@ function evalCheck(c: MilestoneCheck, date: IsoDate, ctx: MilestoneContext): Che
       return { goal, pass: now <= c.maxLb, detail: `7-day avg ${r1(now)} lb.` };
     }
     case "waist_down": {
-      const w = [...ctx.waists].filter((x) => x.date <= date && x.date >= addDays(date, -7)).at(-1);
+      // A fed tape reading doesn't count when a fasted one is within 3 days of it.
+      const near = (a: IsoDate, b: IsoDate) => a >= addDays(b, -3) && a <= addDays(b, 3);
+      const usable = ctx.waists.filter(
+        (x) => x.fasted !== false || !ctx.waists.some((y) => y.fasted !== false && near(y.date, x.date)),
+      );
+      const w = usable.filter((x) => x.date <= date && x.date >= addDays(date, -7)).at(-1);
       if (ctx.startWaistIn == null || !w) return { goal, pass: null, detail: "No waist measurement that week." };
       const down = ctx.startWaistIn - w.waistIn;
       return { goal, pass: down >= c.minIn, detail: `Waist down ${fmtIn(down)} in.` };

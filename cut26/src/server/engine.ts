@@ -1,15 +1,17 @@
 import "server-only";
-import { mealAdherence } from "@/engine/adherence";
-import { mealsForLevel } from "@/engine/portions";
+import { cardioMinutesPct, dayAdherence } from "@/engine/adherence";
+import { cardioForLevel, mealsForLevel } from "@/engine/portions";
 import { e1rmDropPct } from "@/engine/progression";
 import { decidePortion, type Decision, type PortionResult } from "@/engine/trend";
 import { addDays, dateRange, mondayOf, weekdayOf, type IsoDate } from "@/lib/time";
+import { weeklySchedule } from "@/plan/schedule";
 import { e1rmLifts } from "@/plan/workouts";
 import type { PortionLevel } from "@/plan/types";
 import {
   allWeighIns,
   engineRowFor,
   exerciseHistory,
+  getCardio,
   getSettings,
   holidayDates,
   mealLogs,
@@ -39,7 +41,15 @@ export async function runCheckin(date: IsoDate): Promise<(PortionResult & { next
   const mon = mondayOf(date);
   const weekDates = dateRange(mon < start ? start : mon, date);
   const slots = mealsForLevel(current.level).map((s) => s.key);
-  const adherence = mealAdherence(weekDates, await mealLogs(weekDates[0], date), slots);
+  const [meals, cardio] = await Promise.all([mealLogs(weekDates[0], date), getCardio(weekDates[0], date)]);
+  const cardioDays = weekDates.filter((d) => weeklySchedule[weekdayOf(d)].cardio.kind !== "steps_only");
+  const adherence = dayAdherence(weekDates, meals, slots, new Set(cardioDays), cardio);
+  // At Level -3 every Stairmaster session gets +10 min. Did it happen?
+  const stairDays = cardioDays
+    .map((d) => ({ date: d, rx: cardioForLevel(weeklySchedule[weekdayOf(d)].cardio, -3) }))
+    .filter((x) => x.rx.kind === "stairmaster")
+    .map((x) => ({ date: x.date, minutes: x.rx.minutes ?? 0 }));
+  const extraCardioPct = storedLevel === -3 ? cardioMinutesPct(stairDays, cardio) : null;
 
   const result = decidePortion({
     checkinDate: date,
@@ -51,6 +61,8 @@ export async function runCheckin(date: IsoDate): Promise<(PortionResult & { next
     adherencePct: adherence,
     e1rmDropPct: e1rmDropPct(history, date),
     isDeloadWeek: isDeloadDate(date, start),
+    extraCardioPct,
+    fedOffsetLb: settings.fed_offset_lb,
   });
 
   const nextWeek = addDays(date, 1);

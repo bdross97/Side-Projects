@@ -158,3 +158,80 @@ test("adherence: missing days count as zero, holidays excluded", () => {
   assert.equal(mealAdherence([], [], slots), null);
   assert.equal(addDays("2026-12-20", 1), "2026-12-21");
 });
+
+// ---- fed / fasted ----
+import { dailyReadings } from "./trend";
+import { cardioMinutesPct, dayAdherence } from "./adherence";
+
+test("fasted only: trend uses the readings as logged", () => {
+  const r = dailyReadings([{ date: "2026-12-01", weightLb: 221, fasted: true }]);
+  assert.equal(r[0].trendLb, 221);
+  assert.equal(r[0].weight, 1);
+});
+
+test("fed only: offset down 1.5 lb and half weight", () => {
+  const r = dailyReadings([{ date: "2026-12-01", weightLb: 223, fasted: false }]);
+  assert.equal(r[0].trendLb, 221.5);
+  assert.equal(r[0].weight, 0.5);
+  const e = ema([
+    { date: "2026-12-01", weightLb: 220 },
+    { date: "2026-12-02", weightLb: 224, fasted: false },
+  ]);
+  // alpha 0.25 at half weight = 0.125 on (224 - 1.5)
+  assert.equal(e[1].ema, 0.125 * 222.5 + 0.875 * 220);
+  assert.equal(e[1].fasted, false);
+});
+
+test("fed offset is configurable", () => {
+  assert.equal(dailyReadings([{ date: "2026-12-01", weightLb: 223, fasted: false }], 2)[0].trendLb, 221);
+});
+
+test("both on the same day: the fasted one wins", () => {
+  const r = dailyReadings([
+    { date: "2026-12-01", weightLb: 223.4, fasted: false },
+    { date: "2026-12-01", weightLb: 221.2, fasted: true },
+  ]);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].weightLb, 221.2);
+  assert.equal(r[0].fasted, true);
+});
+
+test("week of mostly fed weigh-ins: not enough fasted weigh-ins, holding", () => {
+  const w = series(W4_SUN, 0.2).map((p) => (p.date >= "2026-12-21" && p.date <= "2026-12-25" ? { ...p, fasted: false } : p));
+  const r = decidePortion(input({ weighIns: w }));
+  assert.equal(r.decision, "not_enough_data");
+  assert.match(r.reason, /Not enough fasted weigh-ins, holding\. 2 fasted this week \(5 fed\)/);
+});
+
+test("a fed reading doesn't fake a stall: +2 lb fed spike is mostly absorbed", () => {
+  const clean = decidePortion(input({ weighIns: series(W4_SUN, 0.7) }));
+  const spiked = series(W4_SUN, 0.7).map((p) => (p.date === "2026-12-27" ? { ...p, weightLb: p.weightLb + 2, fasted: false } : p));
+  const r = decidePortion(input({ weighIns: spiked }));
+  assert.equal(r.decision, "hold");
+  assert.ok(Math.abs(r.lossPct! - clean.lossPct!) < 0.1);
+});
+
+test("Level -3 stall without the extra cardio: cardio gate, no diet break", () => {
+  const r = decidePortion(input({ level: -3, weighIns: series(W4_SUN, 0.2), extraCardioPct: 40 }));
+  assert.equal(r.decision, "cardio_gate");
+  assert.equal(r.level, -3);
+  assert.match(r.reason, /40% of days/);
+  const ok = decidePortion(input({ level: -3, weighIns: series(W4_SUN, 0.2), extraCardioPct: 100 }));
+  assert.equal(ok.decision, "diet_break");
+});
+
+test("adherence includes cardio days", () => {
+  const dates = ["2026-12-14", "2026-12-15"];
+  const slots = ["meal1", "meal2"];
+  const logs = dates.map((d) => ({ date: d, dayType: "normal", doneSlots: slots }));
+  const planned = new Set(dates);
+  assert.equal(dayAdherence(dates, logs, slots, planned, []), (4 / 6) * 100);
+  assert.equal(dayAdherence(dates, logs, slots, planned, [{ date: dates[0], completed: true, minutes: 20 }]), (5 / 6) * 100);
+  assert.equal(
+    cardioMinutesPct([{ date: dates[0], minutes: 30 }, { date: dates[1], minutes: 30 }], [
+      { date: dates[0], completed: true, minutes: 30 },
+      { date: dates[1], completed: true, minutes: 20 },
+    ]),
+    50,
+  );
+});

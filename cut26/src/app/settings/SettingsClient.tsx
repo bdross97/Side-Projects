@@ -27,7 +27,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 const input = "num h-14 w-full border-2 border-edge bg-void px-3 text-xl text-bone outline-none focus:border-bone";
-const TABLES = ["weigh_ins", "measurements", "sessions", "set_logs", "exercise_swaps", "day_logs", "engine_state", "photos", "settings"];
+const TABLES = ["weigh_ins", "measurements", "meal_logs", "cardio_logs", "sessions", "set_logs", "session_edits", "exercise_swaps", "day_logs", "engine_state", "photos", "settings"];
 
 export function SettingsClient({ initial }: { initial: Settings }) {
   const router = useRouter();
@@ -78,8 +78,17 @@ export function SettingsClient({ initial }: { initial: Settings }) {
         </Field>
       </Section>
 
+      <Section title="Targets">
+        <Field label="Daily protein (g)" hint="The day planner works toward this.">
+          <Stepper label="Protein target" value={s.protein_target_g} onChange={(v) => setS({ ...s, protein_target_g: Math.round(v) })} step={5} min={80} max={350} />
+        </Field>
+        <Field label="Fed weigh-in offset (lb)" hint="A fed-only reading is lowered by this, at half weight, in the trend.">
+          <Stepper label="Fed offset" value={s.fed_offset_lb} onChange={(v) => setS({ ...s, fed_offset_lb: Math.round(v * 10) / 10 })} step={0.5} decimals={1} min={0} max={5} />
+        </Field>
+      </Section>
+
       <Section title="Schedule">
-        <Field label="Weekday gym time">
+        <Field label="Weekday gym time" hint="A default, not a rule. The day re-plans around when you actually train.">
           <input type="time" className={input} value={s.weekday_gym_time} onChange={(e) => setS({ ...s, weekday_gym_time: e.target.value })} />
         </Field>
         <Field label="Lights out">

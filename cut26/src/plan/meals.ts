@@ -33,6 +33,7 @@ const proteinCereal: MealOption = {
 export const mealSlots: MealSlot[] = [
   {
     key: "morning",
+    defaultTime: "05:30",
     name: "Morning",
     time: "5:30 to 7:00 a.m.",
     options: [
@@ -47,12 +48,14 @@ export const mealSlots: MealSlot[] = [
   },
   {
     key: "meal1",
+    defaultTime: "09:00",
     name: "Meal 1",
     time: "9:00 a.m.",
     options: [eggsOnDaves, proteinCereal],
   },
   {
     key: "meal2",
+    defaultTime: "12:30",
     name: "Meal 2 (pre-workout)",
     time: "12:30 p.m.",
     optionsNote: "Or whichever Meal 1 option you didn't have at breakfast.",
@@ -87,6 +90,7 @@ export const mealSlots: MealSlot[] = [
   },
   {
     key: "post_workout",
+    defaultTime: "16:15",
     name: "Post-workout",
     time: "4:15 p.m.",
     options: [
@@ -95,12 +99,14 @@ export const mealSlots: MealSlot[] = [
         name: "Shake + fruit",
         portions: ["1 Fairlife protein shake", "1 banana or 2 cups fruit"],
         proteinG: 30,
+        liquid: true,
         note: "Keep one in the car or gym bag.",
       },
     ],
   },
   {
     key: "dinner",
+    defaultTime: "19:00",
     name: "Dinner",
     time: "7:00 p.m.",
     options: [
@@ -123,6 +129,7 @@ export const mealSlots: MealSlot[] = [
   },
   {
     key: "evening_snack",
+    defaultTime: "21:00",
     name: "Evening snack",
     time: "9:00 p.m.",
     options: [
@@ -138,6 +145,7 @@ export const mealSlots: MealSlot[] = [
         name: "Fairlife + fruit",
         portions: ["1 cup Fairlife milk", "1 cup fruit"],
         proteinG: 13,
+        liquid: true,
         note: "Easy protein bump.",
       },
       {

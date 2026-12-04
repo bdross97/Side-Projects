@@ -1,13 +1,11 @@
 "use client";
 
-import { BatteryLow, Droplet, Footprints, Pill, Utensils, Wine } from "lucide-react";
+import { BatteryLow, Droplet, Footprints, Pill, Wine } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { Chips, Stepper, Toggle } from "@/components/controls";
-import type { AdjustedSlot } from "@/engine/portions";
-import { formatProtein } from "@/lib/format";
 import { send } from "@/lib/offline";
-import { sundayPrep, supplements, unlimitedFoods, water, weekendRules } from "@/plan/meals";
+import { sundayPrep, supplements, water, weekendRules } from "@/plan/meals";
 
 type Meals = Record<string, { done?: boolean } | { onPlan?: number } | { note?: string } | Record<string, boolean> | undefined>;
 
@@ -42,20 +40,12 @@ const ic = (C: typeof Droplet) => <C size={22} strokeWidth={2.5} aria-hidden />;
 export function DayPanel({
   date,
   initial,
-  meals,
-  levelBadge,
-  levelSummary,
-  why,
   dayOfWeek,
   stepTarget,
   refreshOnRecovery,
 }: {
   date: string;
   initial: DayState;
-  meals: AdjustedSlot[];
-  levelBadge: ReactNode;
-  levelSummary: string;
-  why: ReactNode;
   dayOfWeek: string;
   stepTarget: number;
   refreshOnRecovery: boolean;
@@ -73,8 +63,6 @@ export function DayPanel({
   }
 
   const m = s.mealsJson;
-  const slotDone = (k: string) => Boolean((m[k] as { done?: boolean } | undefined)?.done);
-  const toggleMeal = (k: string) => patch({ mealsJson: { ...m, [k]: { done: !slotDone(k) } } });
   const prep = (m._prep as Record<string, boolean> | undefined) ?? {};
   const onPlan = (m._restaurant as { onPlan?: number } | undefined)?.onPlan ?? null;
   const postGig = (m._postgig as { note?: string } | undefined)?.note ?? "";
@@ -116,53 +104,6 @@ export function DayPanel({
       </Panel>
 
       <div aria-hidden className="rule-barbed w-full" />
-
-      {/* Meals */}
-      <Panel title="Meals" icon={ic(Utensils)} right={levelBadge}>
-        <p className="text-sm text-ash">{levelSummary}</p>
-        {why}
-        <ul className="mt-2 divide-y-2 divide-edge">
-          {meals.map((slot) => {
-            const [first, ...rest] = slot.options;
-            return (
-              <li key={slot.key} className="py-2">
-                <Toggle done={slotDone(slot.key)} onToggle={() => toggleMeal(slot.key)}>
-                  <span className="head text-lg">{slot.name}</span>{" "}
-                  <span className="num text-sm text-ash">{slot.time}</span>
-                </Toggle>
-                <div className="ml-11 text-sm">
-                  <p className="font-semibold text-bone">
-                    {first.name}
-                    {first.proteinG ? <span className="num text-ash"> · {formatProtein(first.proteinG)}</span> : null}
-                  </p>
-                  <ul className="mt-1 list-[square] pl-5 text-ash marker:text-blood">
-                    {first.portions.map((p) => <li key={p}>{p}</li>)}
-                    {first.starchChoices && <li>One of: {first.starchChoices.join(", or ")}</li>}
-                  </ul>
-                  {slot.adjustment && <p className="mt-2 border-l-4 border-blood pl-3 text-bone">{slot.adjustment}</p>}
-                  {slot.addOn && <p className="mt-1 text-bone">+ {slot.addOn.portions.join(" + ")}</p>}
-                  {(rest.length > 0 || slot.optionsNote) && (
-                    <details>
-                      <summary className="head inline-flex min-h-12 items-center text-[15px] text-bone underline decoration-blood decoration-2 underline-offset-4">
-                        Other options ({rest.length})
-                      </summary>
-                      {slot.optionsNote && <p className="mb-2 text-ash">{slot.optionsNote}</p>}
-                      {rest.map((o) => (
-                        <div key={o.key} className="mb-2">
-                          <p className="font-semibold text-bone">{o.name}<span className="num text-ash"> · {formatProtein(o.proteinG)}</span></p>
-                          <p className="text-ash">{o.portions.join(", ")}</p>
-                          <p className="text-ash">{o.note}</p>
-                        </div>
-                      ))}
-                    </details>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="mt-3 text-xs text-ash">Unlimited: {unlimitedFoods.join(", ")}.</p>
-      </Panel>
 
       {/* Day type */}
       <Panel title="Day type" icon={ic(Wine)}>

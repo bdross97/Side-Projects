@@ -33,3 +33,48 @@ export function doneSlotsFrom(mealsJson: unknown): string[] {
     .filter(([, v]) => Boolean(v && typeof v === "object" && (v as { done?: boolean }).done))
     .map(([k]) => k);
 }
+
+export interface CardioDay {
+  date: IsoDate;
+  completed: boolean;
+  minutes: number | null;
+}
+
+/**
+ * Meals and cardio together: (meal slots checked + cardio days done) over
+ * (meal slots planned + cardio days planned). Holidays are left out.
+ */
+export function dayAdherence(
+  dates: IsoDate[],
+  logs: DayMeals[],
+  slotsPerDay: string[],
+  cardioPlanned: Set<IsoDate>,
+  cardio: CardioDay[],
+): number | null {
+  const holiday = new Set(logs.filter((l) => l.dayType === "holiday").map((l) => l.date));
+  const byDate = new Map(logs.map((l) => [l.date, l]));
+  const done = new Set(cardio.filter((c) => c.completed).map((c) => c.date));
+  let planned = 0;
+  let hit = 0;
+  for (const d of dates) {
+    if (holiday.has(d)) continue;
+    planned += slotsPerDay.length;
+    hit += byDate.get(d)?.doneSlots.filter((s) => slotsPerDay.includes(s)).length ?? 0;
+    if (cardioPlanned.has(d)) {
+      planned += 1;
+      if (done.has(d)) hit += 1;
+    }
+  }
+  return planned === 0 ? null : (hit / planned) * 100;
+}
+
+/** % of Stairmaster days where logged minutes reached what was prescribed. */
+export function cardioMinutesPct(planned: { date: IsoDate; minutes: number }[], cardio: CardioDay[]): number | null {
+  if (planned.length === 0) return null;
+  const by = new Map(cardio.map((c) => [c.date, c]));
+  const ok = planned.filter((p) => {
+    const c = by.get(p.date);
+    return c?.completed && (c.minutes ?? 0) >= p.minutes;
+  }).length;
+  return (ok / planned.length) * 100;
+}

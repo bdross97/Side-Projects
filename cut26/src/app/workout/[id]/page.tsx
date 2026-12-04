@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { bestE1rm, type PastSession } from "@/engine/progression";
 import type { SessionPlan } from "@/engine/session-plan";
 import { exercises } from "@/plan/workouts";
-import { exerciseHistory, getSession, sessionSets, sessionSwaps } from "@/server/store";
+import { exerciseHistory, getMealLogs, getSession, sessionSets, sessionSwaps } from "@/server/store";
 import { WorkoutClient, type WorkoutInit } from "./WorkoutClient";
 
 export const metadata = { title: "Workout | Iron Penance" };
@@ -19,7 +19,15 @@ export default async function WorkoutPage({ params }: PageProps<"/workout/[id]">
     keys.add(e.exerciseKey);
     for (const s of exercises[e.exerciseKey]?.swaps ?? []) keys.add(s.key);
   }
-  const [sets, swaps, hist] = await Promise.all([sessionSets(id), sessionSwaps(id), exerciseHistory([...keys], id)]);
+  const [sets, swaps, hist, meals] = await Promise.all([
+    sessionSets(id),
+    sessionSwaps(id),
+    exerciseHistory([...keys], id),
+    getMealLogs(session.date, session.date),
+  ]);
+  const started = session.startedAt?.getTime() ?? null;
+  const lastMealBefore =
+    started == null ? null : (meals.filter((m) => m.slot !== "morning" && m.eatenAt.getTime() <= started).at(-1)?.eatenAt.getTime() ?? null);
 
   const history: Record<string, PastSession[]> = {};
   const best: Record<string, number> = {};
@@ -32,6 +40,10 @@ export default async function WorkoutPage({ params }: PageProps<"/workout/[id]">
     id,
     date: session.date,
     status: session.status,
+    state: session.exerciseState ?? {},
+    startedAt: started,
+    endedAt: session.endedAt?.getTime() ?? null,
+    lastMealBefore,
     plan,
     history,
     best,

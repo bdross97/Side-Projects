@@ -33,7 +33,6 @@ export const CHART = {
 
 /** navigator.vibrate patterns (ms). */
 export const VIBRATE = {
-  restDone: [400, 120, 400, 120, 700],
   setLogged: [30],
   pr: [80, 60, 80, 60, 250],
 };

@@ -14,7 +14,11 @@ export const POST = route(async (req) => {
     armIn: q(optNum(b.armIn, "Arm", 8, 30)),
     thighIn: q(optNum(b.thighIn, "Thigh", 12, 40)),
   };
-  if (Object.values(m).some((v) => v !== undefined)) await upsertMeasurement(d, m);
+  const meta = {
+    fasted: b.fasted !== false,
+    measuredAt: b.measuredAt == null ? new Date() : new Date(Number(b.measuredAt)),
+  };
+  if (Object.values(m).some((v) => v !== undefined)) await upsertMeasurement(d, { ...m, ...meta });
   const decision = await runCheckin(d);
   return { ok: true, decision };
 });

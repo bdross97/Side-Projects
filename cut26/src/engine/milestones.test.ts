@@ -100,3 +100,18 @@ test("week 2 weigh-in streak counts days since Day 1", () => {
   assert.equal(v.status, "missed");
   assert.match(v.reason!, /12 of 13/);
 });
+
+test("fed waist reading is ignored when a fasted one is within 3 days", () => {
+  const pts = dateRange("2026-12-01", "2027-01-10").map((d) => ({ date: d, weightLb: 211 }));
+  const base = { ema: ema(pts) };
+  const withFed = evaluateMilestone(find("week6"), ctx({
+    ...base,
+    waists: [
+      { date: "2027-01-08", waistIn: 38.5, fasted: true },
+      { date: "2027-01-10", waistIn: 39.5, fasted: false },
+    ],
+  }));
+  assert.equal(withFed.status, "hit");
+  const fedOnly = evaluateMilestone(find("week6"), ctx({ ...base, waists: [{ date: "2027-01-10", waistIn: 38.5, fasted: false }] }));
+  assert.equal(fedOnly.status, "hit");
+});

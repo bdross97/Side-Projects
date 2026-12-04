@@ -18,12 +18,27 @@ export interface SessionPlan {
   exercises: ServedExercise[];
 }
 
+export type ExerciseOutcome = "done" | "skipped";
+
 /** A finished session as the engine sees it. `logged` counts non-make-up sets per planned exercise key. */
 export interface FinishedSession {
   date: string;
   plan: SessionPlan;
   logged: Record<string, number>;
+  /** Explicit outcome per planned exercise. Overrides the set count. */
+  state?: Record<string, ExerciseOutcome>;
 }
+
+/** Sets missed for one planned exercise: all of them if skipped, none if marked done. */
+export function missedSets(h: FinishedSession, exerciseKey: string, planned: number): number {
+  const st = h.state?.[exerciseKey];
+  if (st === "skipped") return planned;
+  if (st === "done") return 0;
+  return Math.max(0, planned - (h.logged[exerciseKey] ?? 0));
+}
+
+const wasSkipped = (h: FinishedSession, k: string) =>
+  h.state?.[k] === "skipped" || (h.state?.[k] !== "done" && (h.logged[k] ?? 0) === 0);
 
 export const mainMuscle = (exerciseKey: string): Muscle | null => catalog[exerciseKey]?.primary[0] ?? null;
 
@@ -39,7 +54,7 @@ export function owedSets(history: FinishedSession[]): Partial<Record<Muscle, num
     for (const e of h.plan.exercises) {
       const m = mainMuscle(e.exerciseKey);
       if (!m) continue;
-      const missed = Math.max(0, e.sets - (h.logged[e.exerciseKey] ?? 0));
+      const missed = missedSets(h, e.exerciseKey, e.sets);
       owed[m] = (owed[m] ?? 0) + missed;
     }
   }
@@ -50,7 +65,7 @@ export function owedSets(history: FinishedSession[]): Partial<Record<Muscle, num
 export function needsSwapPrompt(exerciseKey: string, history: FinishedSession[]): boolean {
   const withIt = history.filter((h) => h.plan.exercises.some((e) => e.exerciseKey === exerciseKey));
   const last2 = withIt.slice(-2);
-  return last2.length === 2 && last2.every((h) => (h.logged[exerciseKey] ?? 0) === 0);
+  return last2.length === 2 && last2.every((h) => wasSkipped(h, exerciseKey));
 }
 
 export function buildSessionPlan(

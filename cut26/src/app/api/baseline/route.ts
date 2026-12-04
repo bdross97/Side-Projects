@@ -25,8 +25,8 @@ export const POST = route(async (req) => {
     return { saved: false, startDate: choice.startDate };
   }
 
-  await upsertWeighIn(choice.date, weightLb, "Baseline");
-  await upsertMeasurement(choice.date, { waistIn });
+  await upsertWeighIn(choice.date, weightLb, { note: "Baseline", fasted: true });
+  await upsertMeasurement(choice.date, { waistIn, fasted: true, measuredAt: new Date() });
   await setSettings({ start_date: choice.startDate, start_weight_lb: weightLb, start_waist_in: waistIn });
   await ensureSeedRow(choice.startDate);
   return { saved: true, date: choice.date, startDate: choice.startDate };

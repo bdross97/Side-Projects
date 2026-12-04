@@ -151,3 +151,37 @@ test("recovery flag: low energy or 2 short nights", () => {
   assert.equal(recoveryFlag(null, null).reduce, false);
   assert.equal(recoveryFlag({ sleepHours: 6, energy: 3, soreness: 5 }, { sleepHours: 5, energy: 3, soreness: 5 }).reduce, false);
 });
+
+// ---- explicit exercise state ----
+
+test("explicit skip owes every planned set, even with sets logged", () => {
+  const h = finished("lower_a", {}, true);
+  h.state = { hanging_leg_raise: "skipped", ab_wheel: "skipped" };
+  assert.equal(owedSets([h]).abs, 6);
+  const next = buildSessionPlan("lower_b", { deload: false, reduce: false, history: [h] });
+  const mu = next.exercises.filter((e) => e.makeupSets > 0);
+  assert.deepEqual(mu.map((e) => [e.exerciseKey, e.makeupSets]), [["weighted_plank", 2]]);
+});
+
+test("explicit done owes nothing, even with fewer sets logged", () => {
+  const h = finished("lower_a", { rdl: 1, leg_extension: 0 });
+  h.state = { rdl: "done", leg_extension: "done" };
+  const o = owedSets([h]);
+  assert.equal(o.hamstrings ?? 0, 0);
+  assert.equal(o.quads ?? 0, 0);
+});
+
+test("upper sessions don't settle owed abs", () => {
+  const h = finished("lower_a", {});
+  h.state = { hanging_leg_raise: "skipped", ab_wheel: "skipped" };
+  const upper = finished("upper_b", {});
+  assert.equal(owedSets([h, upper]).abs, 6);
+});
+
+test("an explicit skip counts toward the swap prompt", () => {
+  const a = finished("lower_a", {});
+  a.state = { ab_wheel: "skipped" };
+  const b = finished("lower_a", {});
+  b.state = { ab_wheel: "skipped" };
+  assert.equal(needsSwapPrompt("ab_wheel", [a, b]), true);
+});

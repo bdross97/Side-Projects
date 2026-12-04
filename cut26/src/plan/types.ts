@@ -117,12 +117,16 @@ export interface MealOption {
   note: string;
   /** Dinner only: the starch choice, which Level -2 cuts in half. */
   starchChoices?: string[];
+  /** Shakes and milk: fine up to 30 min before bed. */
+  liquid?: boolean;
 }
 
 export interface MealSlot {
   key: MealSlotKey;
   name: string;
   time: string;
+  /** Default clock time the day scheduler starts from, "09:00". */
+  defaultTime: string;
   options: MealOption[];
   /** Copy shown when the slot repeats options from another slot. */
   optionsNote?: string;

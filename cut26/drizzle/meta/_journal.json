@@ -15,6 +15,27 @@
       "when": 1796100583998,
       "tag": "0001_engine_and_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796355050002,
+      "tag": "0002_exercise_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796355650247,
+      "tag": "0003_day_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796355925994,
+      "tag": "0004_weigh_in_fasted_key",
+      "breakpoints": true
     }
   ]
 }

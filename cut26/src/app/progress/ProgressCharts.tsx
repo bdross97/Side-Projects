@@ -64,7 +64,7 @@ function Legend({ items }: { items: { label: string; swatch: React.ReactNode }[]
 }
 
 export function ProgressCharts({ data }: { data: ProgressData }) {
-  const weights = data.weight.filter((d) => d.weight != null);
+  const weights = data.weight.filter((d) => d.weight != null || d.fed != null);
   const latest = weights.at(-1);
   const latestAvg = [...data.weight].reverse().find((d) => d.avg != null)?.avg ?? null;
 
@@ -84,14 +84,15 @@ export function ProgressCharts({ data }: { data: ProgressData }) {
         </div>
       </div>
 
-      <Panel title="Weight" right={latest && <span className="num text-sm text-ash">last {latest.weight}</span>}>
+      <Panel title="Weight" right={latest && <span className="num text-sm text-ash">last {latest.weight ?? latest.fed}</span>}>
         {weights.length === 0 ? (
           <Empty>No weigh-ins yet.</Empty>
         ) : (
           <>
             <Legend
               items={[
-                { label: "Daily", swatch: <span className="h-2.5 w-2.5 rounded-full" style={{ background: CHART.dailyDot.fill }} /> },
+                { label: "Fasted", swatch: <span className="h-2.5 w-2.5 rounded-full" style={{ background: CHART.dailyDot.fill }} /> },
+                { label: "Fed", swatch: <span className="h-2.5 w-2.5 rounded-full border-2" style={{ borderColor: CHART.dailyDot.fill }} /> },
                 { label: "7-day avg", swatch: <span className="h-[3px] w-5" style={{ background: COLORS.blood }} /> },
                 { label: "Target 0.5 to 1%/wk", swatch: <span className="h-3 w-5 border border-dashed" style={{ borderColor: COLORS.blood, background: "rgb(193 18 31 / 0.16)" }} /> },
                 { label: "Milestone", swatch: <svg width="12" height="12" aria-hidden><Cross cx={6} cy={6} /></svg> },
@@ -105,6 +106,7 @@ export function ProgressCharts({ data }: { data: ProgressData }) {
                   <YAxis domain={["dataMin - 2", "dataMax + 2"]} allowDecimals={false} {...axis} width={48} />
                   <Area dataKey="band" stroke={COLORS.blood} strokeDasharray="5 4" strokeWidth={1} fill={COLORS.blood} fillOpacity={0.16} isAnimationActive={false} connectNulls />
                   <Line dataKey="weight" stroke="none" dot={{ r: 3, fill: CHART.dailyDot.fill, stroke: COLORS.void, strokeWidth: 1 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+                  <Line dataKey="fed" stroke="none" dot={{ r: 3.5, fill: COLORS.void, stroke: CHART.dailyDot.fill, strokeWidth: 2 }} activeDot={{ r: 5 }} isAnimationActive={false} />
                   <Line dataKey="avg" stroke={COLORS.blood} strokeWidth={2.5} dot={false} connectNulls isAnimationActive={false} />
                   {data.milestoneMarks.map((m) => (
                     <ReferenceDot key={m.date} x={m.date} y={m.goal} shape={<Cross />} ifOverflow="extendDomain" />
@@ -112,10 +114,12 @@ export function ProgressCharts({ data }: { data: ProgressData }) {
                   <Tooltip
                     {...CHART.tooltip}
                     labelFormatter={(d) => short(String(d))}
-                    formatter={(v, name) =>
+                    formatter={(v, name, item) =>
                       name === "band" && Array.isArray(v)
                         ? [`${r1(v[0] as number)} to ${r1(v[1] as number)}`, "Target"]
-                        : [r1(Number(v)), name === "avg" ? "7-day avg" : "Weight"]
+                        : name === "fed"
+                          ? [r1(Number(v)), (item?.payload as { fedNote?: string } | undefined)?.fedNote ?? "Fed"]
+                          : [r1(Number(v)), name === "avg" ? "7-day avg" : "Fasted"]
                     }
                   />
                 </ComposedChart>
@@ -131,7 +135,7 @@ export function ProgressCharts({ data }: { data: ProgressData }) {
                   {weights.slice(-21).reverse().map((d) => (
                     <tr key={d.date} className="border-t border-edge text-bone">
                       <td>{short(d.date)}</td>
-                      <td>{d.weight}</td>
+                      <td>{d.weight ?? `${d.fed} (fed)`}</td>
                       <td>{d.avg != null ? r1(d.avg) : ""}</td>
                     </tr>
                   ))}
@@ -152,8 +156,9 @@ export function ProgressCharts({ data }: { data: ProgressData }) {
                 <CartesianGrid stroke={CHART.grid} vertical={false} />
                 <XAxis dataKey="date" tickFormatter={short} minTickGap={40} {...axis} />
                 <YAxis domain={["dataMin - 1", "dataMax + 1"]} {...axis} width={48} />
-                <Line dataKey="waist" stroke={COLORS.blood} strokeWidth={2.5} dot={{ r: 4, fill: COLORS.blood }} isAnimationActive={false} />
-                <Tooltip {...CHART.tooltip} labelFormatter={(d) => short(String(d))} formatter={(v) => [`${v} in`, "Waist"]} />
+                <Line dataKey="waist" stroke={COLORS.blood} strokeWidth={2.5} dot={{ r: 4, fill: COLORS.blood }} connectNulls isAnimationActive={false} />
+                <Line dataKey="fedWaist" stroke="none" dot={{ r: 4, fill: COLORS.void, stroke: COLORS.blood, strokeWidth: 2 }} isAnimationActive={false} />
+                <Tooltip {...CHART.tooltip} labelFormatter={(d) => short(String(d))} formatter={(v, name) => [`${v} in`, name === "fedWaist" ? "Waist (fed)" : "Waist"]} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -216,9 +221,10 @@ function Heatmap({ data }: { data: ProgressData }) {
     <Panel title="Adherence">
       <Legend
         items={[
-          { label: "Top: workout", swatch: <span className="h-1 w-4 bg-bone" /> },
-          { label: "Mid: meals", swatch: <span className="h-1 w-4 bg-bone" /> },
-          { label: "Low: sleep 7h+", swatch: <span className="h-1 w-4 bg-bone" /> },
+          { label: "1 workout", swatch: <span className="h-1 w-4 bg-bone" /> },
+          { label: "2 meals", swatch: <span className="h-1 w-4 bg-bone" /> },
+          { label: "3 cardio", swatch: <span className="h-1 w-4 bg-bone" /> },
+          { label: "4 sleep 7h+", swatch: <span className="h-1 w-4 bg-bone" /> },
           { label: "Missed", swatch: <span className="h-2.5 w-2.5 bg-blood" /> },
         ]}
       />
@@ -239,10 +245,10 @@ function Heatmap({ data }: { data: ProgressData }) {
                   key={di}
                   type="button"
                   onClick={() => setSel(c)}
-                  aria-label={`${short(c.date)}. ${label(c.workout, "Workout")}. ${label(c.meals, "Meals")}. ${label(c.sleep, "Sleep")}`}
+                  aria-label={`${short(c.date)}. ${label(c.workout, "Workout")}. ${label(c.meals, "Meals")}. ${label(c.cardio, "Cardio")}. ${label(c.sleep, "Sleep")}`}
                   className={`flex aspect-square flex-col gap-px border ${c.date === data.today ? "border-bone" : "border-edge"} ${future ? "opacity-30" : ""}`}
                 >
-                  {[c.workout, c.meals, c.sleep].map((v, i) => (
+                  {[c.workout, c.meals, c.cardio, c.sleep].map((v, i) => (
                     <span key={i} className="flex-1" style={{ background: future ? COLORS.slab2 : shade(v) }} />
                   ))}
                 </button>
@@ -253,7 +259,7 @@ function Heatmap({ data }: { data: ProgressData }) {
       </div>
       {sel && (
         <p className="num mt-3 text-sm text-bone">
-          {short(sel.date)}: {label(sel.workout, "workout")}, {label(sel.meals, "meals")}, {label(sel.sleep, "sleep")}
+          {short(sel.date)}: {label(sel.workout, "workout")}, {label(sel.meals, "meals")}, {label(sel.cardio, "cardio")}, {label(sel.sleep, "sleep")}
         </p>
       )}
     </Panel>

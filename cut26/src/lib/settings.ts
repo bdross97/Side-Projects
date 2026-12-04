@@ -14,6 +14,9 @@ export const settingDefaults = {
   weekday_gym_time: dailyTargets.weekdayGymTime,
   lights_out: dailyTargets.lightsOut,
   step_target: dailyTargets.steps,
+  protein_target_g: 190,
+  /** Fed weigh-ins are adjusted down by this much in the trend. */
+  fed_offset_lb: 1.5,
   /** null = let the engine decide. */
   portion_level_override: null as PortionLevel | null,
 };

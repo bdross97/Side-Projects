@@ -17,12 +17,18 @@ import {
 // Dates are plan dates (America/Denver, 4 a.m. rollover) stored as SQL `date`
 // in "YYYY-MM-DD" string mode. Timestamps are UTC instants.
 
+// One fasted and one fed reading per day at most. The trend prefers fasted.
 export const weighIns = pgTable("weigh_ins", {
-  date: date("date", { mode: "string" }).primaryKey(),
+  date: date("date", { mode: "string" }).notNull(),
   weightLb: real("weight_lb").notNull(),
   note: text("note"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+  /** When you stepped on the scale. */
+  weighedAt: timestamp("weighed_at", { withTimezone: true }),
+  /** False if you ate or drank first. Fed readings are offset and half-weighted in the trend. */
+  fasted: boolean("fasted").notNull().default(true),
+  timeSource: text("time_source", { enum: ["tap", "manual"] }).notNull().default("tap"),
+}, (t) => [primaryKey({ columns: [t.date, t.fasted] })]);
 
 export const measurements = pgTable("measurements", {
   date: date("date", { mode: "string" }).primaryKey(),
@@ -30,6 +36,8 @@ export const measurements = pgTable("measurements", {
   chestIn: real("chest_in"),
   armIn: real("arm_in"),
   thighIn: real("thigh_in"),
+  measuredAt: timestamp("measured_at", { withTimezone: true }),
+  fasted: boolean("fasted").notNull().default(true),
 });
 
 export const photos = pgTable(
@@ -56,8 +64,12 @@ export const sessions = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     notes: text("notes"),
+    finishedReason: text("finished_reason", { enum: ["finished", "finished_early"] }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     /** The session as served: deload, reduce, make-ups, swap prompts. */
     planJson: jsonb("plan_json"),
+    /** Per-exercise outcome, keyed by planned exercise: "done" or "skipped". Unset = judge by sets logged. */
+    exerciseState: jsonb("exercise_state").$type<Record<string, "done" | "skipped">>().notNull().default({}),
   },
   (t) => [index("sessions_date").on(t.date)],
 );
@@ -115,8 +127,11 @@ export const dayLogs = pgTable("day_logs", {
   soreness: smallint("soreness"),
   /** { [supplementKey]: boolean } */
   supplementsJson: jsonb("supplements_json").$type<Record<string, boolean>>().notNull().default({}),
+  saunaDone: boolean("sauna_done").notNull().default(false),
   saunaMin: smallint("sauna_min"),
+  plungeDone: boolean("plunge_done").notNull().default(false),
   plungeMin: smallint("plunge_min"),
+  /** Left over from the removed contrast timer. Kept so no data is lost. Unused. */
   contrastRounds: smallint("contrast_rounds"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -125,7 +140,7 @@ export const engineState = pgTable("engine_state", {
   weekStart: date("week_start", { mode: "string" }).primaryKey(),
   portionLevel: smallint("portion_level").notNull(),
   decision: text("decision", {
-    enum: ["hold", "down", "up", "not_enough_data", "adherence_gate", "diet_break", "seed", "override"],
+    enum: ["hold", "down", "up", "not_enough_data", "adherence_gate", "cardio_gate", "diet_break", "seed", "override"],
   }).notNull(),
   reasonText: text("reason_text").notNull(),
   lossPct: real("loss_pct"),
@@ -146,3 +161,42 @@ export const exerciseCatalog = pgTable("exercise_catalog", {
   primaryMuscles: jsonb("primary_muscles").$type<string[]>().notNull(),
   secondaryMuscles: jsonb("secondary_muscles").$type<string[]>().notNull(),
 });
+
+/** One row per meal slot eaten per plan day. */
+export const mealLogs = pgTable(
+  "meal_logs",
+  {
+    id: serial("id").primaryKey(),
+    date: date("date", { mode: "string" }).notNull(),
+    slot: text("slot").notNull(),
+    /** Option key from the meal library, or null for "something else". */
+    optionKey: text("option_key"),
+    customText: text("custom_text"),
+    proteinG: real("protein_g").notNull(),
+    eatenAt: timestamp("eaten_at", { withTimezone: true }).notNull(),
+    eatenAtSource: text("eaten_at_source", { enum: ["tap", "manual"] }).notNull().default("tap"),
+    loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("meal_logs_date_slot").on(t.date, t.slot)],
+);
+
+export const cardioLogs = pgTable("cardio_logs", {
+  date: date("date", { mode: "string" }).primaryKey(),
+  type: text("type", { enum: ["stairmaster", "incline_walk", "outdoor_walk", "other"] }).notNull(),
+  minutes: smallint("minutes"),
+  completed: boolean("completed").notNull().default(false),
+  loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const sessionEdits = pgTable(
+  "session_edits",
+  {
+    id: serial("id").primaryKey(),
+    sessionId: integer("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    editedAt: timestamp("edited_at", { withTimezone: true }).defaultNow().notNull(),
+    changeJson: jsonb("change_json").notNull(),
+  },
+  (t) => [index("session_edits_session").on(t.sessionId)],
+);

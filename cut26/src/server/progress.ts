@@ -1,7 +1,6 @@
 import "server-only";
 import { and, asc, eq, gte, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { doneSlotsFrom } from "@/engine/adherence";
 import { evaluateAll, milestoneDate, targetBand, type MilestoneView } from "@/engine/milestones";
 import { mealsForLevel } from "@/engine/portions";
 import { epley } from "@/engine/progression";
@@ -11,7 +10,8 @@ import { addDays, dateRange, phase1End, planDate, weekdayOf, type IsoDate } from
 import { milestones } from "@/plan/milestones";
 import { weeklySchedule } from "@/plan/schedule";
 import { e1rmLifts, exercises } from "@/plan/workouts";
-import { allMeasurements, allWeighIns, exerciseHistory, getDayLogs, getSettings, holidayDates, photosFor } from "./store";
+import { allMeasurements, allWeighIns, exerciseHistory, getCardio, getDayLogs, getMealLogs, getSettings, holidayDates, photosFor } from "./store";
+import { mealSlots } from "@/plan/meals";
 
 export interface ProgressData {
   startDate: IsoDate;
@@ -19,11 +19,12 @@ export interface ProgressData {
   today: IsoDate;
   startWeight: number | null;
   startWaist: number | null;
-  weight: { date: IsoDate; weight: number | null; avg: number | null; band: [number, number] | null }[];
+  /** weight = fasted reading, fed = fed-only reading (hollow dot), fedNote for the tooltip. */
+  weight: { date: IsoDate; weight: number | null; fed: number | null; fedNote: string | null; avg: number | null; band: [number, number] | null }[];
   milestoneMarks: { date: IsoDate; goal: number; label: string }[];
-  waist: { date: IsoDate; waist: number }[];
+  waist: { date: IsoDate; waist: number | null; fedWaist: number | null }[];
   e1rm: { key: string; name: string; points: { date: IsoDate; e1rm: number }[] }[];
-  heat: { date: IsoDate; workout: number | null; meals: number | null; sleep: number | null }[];
+  heat: { date: IsoDate; workout: number | null; meals: number | null; cardio: number | null; sleep: number | null }[];
   photos: { id: number; date: IsoDate; angle: string }[];
 }
 
@@ -32,7 +33,7 @@ export async function getProgress(): Promise<ProgressData> {
   const start = settings.start_date;
   const end = phase1End(start);
   const today = planDate(new Date());
-  const [weights, holidays, waists, hist, logs, sessions, photos] = await Promise.all([
+  const [weights, holidays, waists, hist, logs, sessions, photos, meals, cardio] = await Promise.all([
     allWeighIns(),
     holidayDates(),
     allMeasurements(),
@@ -43,13 +44,21 @@ export async function getProgress(): Promise<ProgressData> {
       .from(schema.sessions)
       .where(and(gte(schema.sessions.date, start), inArray(schema.sessions.status, ["done", "partial"]))),
     photosFor(),
+    getMealLogs(start, today),
+    getCardio(start, today),
   ]);
 
   // Holidays stay as dots but don't move the average.
   const exclude = new Set<IsoDate>();
   for (const h of holidays) for (let i = 0; i <= 2; i++) exclude.add(addDays(h, i));
-  const avg = new Map(ema(weights, 0.25, exclude).map((p) => [p.date, p.ema]));
-  const raw = new Map(weights.map((w) => [w.date, w.weightLb]));
+  const avg = new Map(ema(weights, 0.25, exclude, settings.fed_offset_lb).map((p) => [p.date, p.ema]));
+  const fasted = new Map(weights.filter((w) => w.fasted).map((w) => [w.date, w.weightLb]));
+  const fedOnly = new Map(weights.filter((w) => !w.fasted && !fasted.has(w.date)).map((w) => [w.date, w]));
+  const slotName = (k: string) => mealSlots.find((m) => m.key === k)?.name ?? "a meal";
+  const fedNote = (d: IsoDate, at: Date | null) => {
+    const before = meals.filter((m) => m.date === d && m.slot !== "morning" && (at == null || m.eatenAt <= at)).at(-1);
+    return before ? `Fed, after ${slotName(before.slot)}` : "Fed";
+  };
   const sw = settings.start_weight_lb;
   const lastDate = [today, end, weights.at(-1)?.date ?? start].sort().at(-1)!;
   const chartEnd = lastDate > addDays(end, 1) ? lastDate : addDays(end, 1);
@@ -57,7 +66,9 @@ export async function getProgress(): Promise<ProgressData> {
     const b = sw != null && d <= addDays(end, 1) ? targetBand(sw, start, d) : null;
     return {
       date: d,
-      weight: raw.get(d) ?? null,
+      weight: fasted.get(d) ?? null,
+      fed: fedOnly.get(d)?.weightLb ?? null,
+      fedNote: fedOnly.has(d) ? fedNote(d, fedOnly.get(d)!.weighedAt) : null,
       avg: avg.get(d) ?? null,
       band: b ? ([b.lo, b.hi] as [number, number]) : null,
     };
@@ -86,20 +97,24 @@ export async function getProgress(): Promise<ProgressData> {
   }));
 
   const byDate = new Map(logs.map((l) => [l.date, l]));
+  const mealsBy = new Map<IsoDate, Set<string>>();
+  for (const m of meals) mealsBy.set(m.date, new Set([...(mealsBy.get(m.date) ?? []), m.slot]));
+  const cardioDone = new Set(cardio.filter((c) => c.completed).map((c) => c.date));
   const done = new Map<IsoDate, string>();
   for (const s of sessions) if (done.get(s.date) !== "done") done.set(s.date, s.status);
   const slots: string[] = mealsForLevel(0).map((s) => s.key);
   const training = new Set<IsoDate>();
   for (let d = start; d <= end; d = addDays(d, 7)) trainingDays(d, start).forEach((t) => training.add(t));
   const heat = dateRange(start, end).map((d) => {
-    if (d > today) return { date: d, workout: null, meals: null, sleep: null };
+    if (d > today) return { date: d, workout: null, meals: null, cardio: null, sleep: null };
     const log = byDate.get(d);
     const s = done.get(d);
     const lift = weeklySchedule[weekdayOf(d)].kind === "lift";
     return {
       date: d,
       workout: s === "done" ? 1 : s === "partial" ? 0.5 : lift && training.has(d) ? 0 : null,
-      meals: log ? doneSlotsFrom(log.mealsJson).filter((k) => slots.includes(k)).length / slots.length : 0,
+      meals: slots.filter((k) => mealsBy.get(d)?.has(k)).length / slots.length,
+      cardio: weeklySchedule[weekdayOf(d)].cardio.kind === "steps_only" ? null : cardioDone.has(d) ? 1 : 0,
       sleep: log?.sleepHours == null ? null : log.sleepHours >= 7 ? 1 : log.sleepHours >= 6 ? 0.5 : 0,
     };
   });
@@ -112,7 +127,9 @@ export async function getProgress(): Promise<ProgressData> {
     startWaist: settings.start_waist_in,
     weight,
     milestoneMarks,
-    waist: waists.filter((w) => w.waistIn != null).map((w) => ({ date: w.date, waist: w.waistIn! })),
+    waist: waists
+      .filter((w) => w.waistIn != null)
+      .map((w) => ({ date: w.date, waist: w.fasted ? w.waistIn! : null, fedWaist: w.fasted ? null : w.waistIn! })),
     e1rm,
     heat,
     photos: photos.map((p) => ({ id: p.id, date: p.date, angle: p.angle })),
@@ -141,9 +158,9 @@ export async function getMilestones(): Promise<{ views: MilestoneView[]; startDa
     startDate: start,
     startWeightLb: settings.start_weight_lb,
     startWaistIn: settings.start_waist_in,
-    ema: ema(weights, 0.25, exclude),
+    ema: ema(weights, 0.25, exclude, settings.fed_offset_lb),
     weighInDates: new Set(weights.map((w) => w.date)),
-    waists: waists.filter((w) => w.waistIn != null).map((w) => ({ date: w.date, waistIn: w.waistIn! })),
+    waists: waists.filter((w) => w.waistIn != null).map((w) => ({ date: w.date, waistIn: w.waistIn!, fasted: w.fasted })),
     benchSets: bench,
   });
   return { views, startDate: start, today, hasBaseline: settings.start_weight_lb != null };

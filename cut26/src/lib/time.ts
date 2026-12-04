@@ -132,3 +132,46 @@ export function dateRange(from: IsoDate, to: IsoDate): IsoDate[] {
 export function localHour(now: Date): number {
   return localParts(now).hour;
 }
+
+/** Epoch ms for a Denver wall-clock time on a calendar date ("15:00" on 2026-12-03). DST-safe. */
+export function zonedEpoch(date: IsoDate, hhmm: string, timeZone = baseline.timezone): number {
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm] = hhmm.split(":").map(Number);
+  const wall = Date.UTC(y, m - 1, d, hh, mm);
+  let guess = wall;
+  for (let i = 0; i < 3; i++) {
+    const p = localParts(new Date(guess), timeZone);
+    const seen = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+    guess += wall - seen;
+  }
+  return guess;
+}
+
+/** Start (4:00 a.m.) and end (next day 4:00 a.m.) of a plan day, epoch ms. */
+export function planDayBounds(date: IsoDate): [number, number] {
+  const h = String(baseline.dayRolloverHour).padStart(2, "0") + ":00";
+  return [zonedEpoch(date, h), zonedEpoch(addDays(date, 1), h)];
+}
+
+/** Bedtime instant for a plan day. Times before the rollover hour belong to the next calendar day. */
+export function bedtimeEpoch(date: IsoDate, hhmm: string): number {
+  const h = Number(hhmm.split(":")[0]);
+  return zonedEpoch(h < baseline.dayRolloverHour ? addDays(date, 1) : date, hhmm);
+}
+
+/** "3:05 p.m." for an instant, in Denver time. */
+export function formatTime(epochMs: number, timeZone = baseline.timezone): string {
+  const p = localParts(new Date(epochMs), timeZone);
+  return formatClock(`${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`);
+}
+
+/** "15:05" for an instant, in Denver time (for <input type="time">). */
+export function hhmmOf(epochMs: number, timeZone = baseline.timezone): string {
+  const p = localParts(new Date(epochMs), timeZone);
+  return `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
+}
+
+/** Instant for a time picked on a plan day. Times before 4 a.m. are the early hours after midnight. */
+export function epochForPlanTime(date: IsoDate, hhmm: string): number {
+  return bedtimeEpoch(date, hhmm);
+}

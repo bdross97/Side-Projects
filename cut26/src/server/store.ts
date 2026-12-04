@@ -1,9 +1,7 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { doneSlotsFrom } from "@/engine/adherence";
-import type { FinishedSession, SessionPlan } from "@/engine/session-plan";
-import type { PastSession } from "@/engine/progression";
+import type { SessionPlan } from "@/engine/session-plan";
 import type { WeekSession } from "@/engine/queue";
 import type { WeighIn } from "@/engine/trend";
 import { mergeSettings, settingDefaults, type SettingKey, type Settings } from "@/lib/settings";
@@ -32,21 +30,40 @@ export async function setSettings(patch: Partial<Settings>): Promise<void> {
 
 // ---------- weigh-ins / measurements ----------
 
-export async function allWeighIns(): Promise<WeighIn[]> {
-  const rows = await db().select().from(schema.weighIns).orderBy(asc(schema.weighIns.date));
-  return rows.map((r) => ({ date: r.date, weightLb: r.weightLb }));
+export type WeighInRow = WeighIn & { fasted: boolean; weighedAt: Date | null; timeSource: "tap" | "manual" };
+
+export async function allWeighIns(): Promise<WeighInRow[]> {
+  const rows = await db().select().from(schema.weighIns).orderBy(asc(schema.weighIns.date), asc(schema.weighIns.weighedAt));
+  return rows.map((r) => ({ date: r.date, weightLb: r.weightLb, fasted: r.fasted, weighedAt: r.weighedAt, timeSource: r.timeSource }));
 }
 
-export async function upsertWeighIn(date: IsoDate, weightLb: number, note?: string | null) {
+export async function upsertWeighIn(
+  date: IsoDate,
+  weightLb: number,
+  opts: { fasted?: boolean; weighedAt?: Date; timeSource?: "tap" | "manual"; note?: string | null; prevFasted?: boolean } = {},
+) {
+  const fasted = opts.fasted ?? true;
+  // Flipping fasted on an existing reading moves it, it doesn't duplicate it.
+  if (opts.prevFasted != null && opts.prevFasted !== fasted) {
+    await db().delete(schema.weighIns).where(and(eq(schema.weighIns.date, date), eq(schema.weighIns.fasted, opts.prevFasted)));
+  }
+  const set = { weightLb, weighedAt: opts.weighedAt ?? new Date(), timeSource: opts.timeSource ?? "tap" };
   await db()
     .insert(schema.weighIns)
-    .values({ date, weightLb, note: note ?? null })
-    .onConflictDoUpdate({ target: schema.weighIns.date, set: { weightLb } });
+    .values({ date, fasted, note: opts.note ?? null, ...set })
+    .onConflictDoUpdate({ target: [schema.weighIns.date, schema.weighIns.fasted], set });
 }
 
 export async function upsertMeasurement(
   date: IsoDate,
-  m: { waistIn?: number | null; chestIn?: number | null; armIn?: number | null; thighIn?: number | null },
+  m: {
+    waistIn?: number | null;
+    chestIn?: number | null;
+    armIn?: number | null;
+    thighIn?: number | null;
+    measuredAt?: Date;
+    fasted?: boolean;
+  },
 ) {
   const set = Object.fromEntries(Object.entries(m).filter(([, v]) => v !== undefined));
   await db()
@@ -88,12 +105,68 @@ export async function holidayDates(): Promise<IsoDate[]> {
   return rows.map((r) => r.date);
 }
 
+
+// ---------- meals ----------
+
+export type MealLogRow = typeof schema.mealLogs.$inferSelect;
+
+export async function getMealLogs(from: IsoDate, to: IsoDate): Promise<MealLogRow[]> {
+  return db()
+    .select()
+    .from(schema.mealLogs)
+    .where(and(gte(schema.mealLogs.date, from), lte(schema.mealLogs.date, to)))
+    .orderBy(asc(schema.mealLogs.eatenAt));
+}
+
+export async function upsertMeal(
+  date: IsoDate,
+  slot: string,
+  m: { optionKey: string | null; customText: string | null; proteinG: number; eatenAt: Date; eatenAtSource: "tap" | "manual" },
+) {
+  await db()
+    .insert(schema.mealLogs)
+    .values({ date, slot, ...m })
+    .onConflictDoUpdate({ target: [schema.mealLogs.date, schema.mealLogs.slot], set: { ...m, loggedAt: new Date() } });
+}
+
+export async function setMealTime(date: IsoDate, slot: string, eatenAt: Date) {
+  await db()
+    .update(schema.mealLogs)
+    .set({ eatenAt, eatenAtSource: "manual" })
+    .where(and(eq(schema.mealLogs.date, date), eq(schema.mealLogs.slot, slot)));
+}
+
+export async function deleteMeal(date: IsoDate, slot: string) {
+  await db().delete(schema.mealLogs).where(and(eq(schema.mealLogs.date, date), eq(schema.mealLogs.slot, slot)));
+}
+
+/** Meal slots checked off per day, for adherence and the heatmap. */
 export async function mealLogs(from: IsoDate, to: IsoDate) {
-  return (await getDayLogs(from, to)).map((l) => ({
-    date: l.date,
-    dayType: l.dayType,
-    doneSlots: doneSlotsFrom(l.mealsJson),
-  }));
+  const [rows, days] = await Promise.all([getMealLogs(from, to), getDayLogs(from, to)]);
+  const type = new Map(days.map((d) => [d.date, d.dayType]));
+  const by = new Map<IsoDate, string[]>();
+  for (const r of rows) by.set(r.date, [...(by.get(r.date) ?? []), r.slot]);
+  const dates = new Set([...by.keys(), ...type.keys()]);
+  return [...dates].map((date) => ({ date, dayType: type.get(date) ?? "normal", doneSlots: by.get(date) ?? [] }));
+}
+
+// ---------- cardio ----------
+
+export type CardioRow = typeof schema.cardioLogs.$inferSelect;
+
+export async function getCardio(from: IsoDate, to: IsoDate): Promise<CardioRow[]> {
+  return db()
+    .select()
+    .from(schema.cardioLogs)
+    .where(and(gte(schema.cardioLogs.date, from), lte(schema.cardioLogs.date, to)))
+    .orderBy(asc(schema.cardioLogs.date));
+}
+
+export async function upsertCardio(date: IsoDate, c: { type: CardioRow["type"]; minutes: number | null; completed: boolean }) {
+  await db()
+    .insert(schema.cardioLogs)
+    .values({ date, ...c })
+    .onConflictDoUpdate({ target: schema.cardioLogs.date, set: { ...c, loggedAt: new Date() } });
 }
 
 // ---------- engine state ----------
@@ -127,7 +200,9 @@ export async function engineHistory(): Promise<EngineRow[]> {
 
 export type SessionRow = typeof schema.sessions.$inferSelect;
 
-export async function weekSessions(date: IsoDate): Promise<(WeekSession & { id: number; startedAt: Date | null })[]> {
+export async function weekSessions(
+  date: IsoDate,
+): Promise<(WeekSession & { id: number; startedAt: Date | null; endedAt: Date | null })[]> {
   const mon = mondayOf(date);
   const rows = await db()
     .select()
@@ -140,6 +215,7 @@ export async function weekSessions(date: IsoDate): Promise<(WeekSession & { id: 
     templateKey: r.templateKey as SessionKey,
     status: r.status,
     startedAt: r.startedAt,
+    endedAt: r.endedAt,
   }));
 }
 
@@ -165,8 +241,17 @@ export async function insertSession(date: IsoDate, templateKey: SessionKey, plan
   return rows[0].id;
 }
 
-export async function updateSession(id: number, patch: Partial<Pick<SessionRow, "status" | "endedAt" | "notes">>) {
-  await db().update(schema.sessions).set(patch).where(eq(schema.sessions.id, id));
+export async function updateSession(
+  id: number,
+  patch: Partial<Pick<SessionRow, "status" | "endedAt" | "notes" | "finishedReason" | "exerciseState">>,
+) {
+  await db().update(schema.sessions).set({ ...patch, updatedAt: new Date() }).where(eq(schema.sessions.id, id));
+}
+
+/** Audit trail: every change to a session after it starts. Also bumps updated_at. */
+export async function logEdit(sessionId: number, change: Record<string, unknown>) {
+  await db().insert(schema.sessionEdits).values({ sessionId, changeJson: change });
+  await db().update(schema.sessions).set({ updatedAt: new Date() }).where(eq(schema.sessions.id, sessionId));
 }
 
 export type SetRow = typeof schema.setLogs.$inferSelect;
@@ -212,84 +297,7 @@ export async function setSwap(sessionId: number, fromKey: string, toKey: string,
     });
 }
 
-/**
- * Finished sessions (done/partial) with plans, as the engine sees them.
- * Logged counts are per planned exercise; sets logged under a swap count
- * toward the exercise they replaced.
- */
-export async function finishedHistory(before: IsoDate | null = null, sinceDays = 42): Promise<FinishedSession[]> {
-  const until = before ?? "9999-12-31";
-  const since = addDays(before ?? new Date().toISOString().slice(0, 10), -sinceDays);
-  const rows = await db()
-    .select()
-    .from(schema.sessions)
-    .where(
-      and(
-        inArray(schema.sessions.status, ["done", "partial"]),
-        gte(schema.sessions.date, since),
-        lte(schema.sessions.date, until),
-      ),
-    )
-    .orderBy(asc(schema.sessions.date), asc(schema.sessions.id));
-  const withPlan = rows.filter((r) => r.planJson);
-  if (withPlan.length === 0) return [];
-  const ids = withPlan.map((r) => r.id);
-  const [counts, swaps] = await Promise.all([
-    db()
-      .select({
-        sessionId: schema.setLogs.sessionId,
-        exerciseKey: schema.setLogs.exerciseKey,
-        n: sql<number>`count(*)::int`,
-      })
-      .from(schema.setLogs)
-      .where(and(inArray(schema.setLogs.sessionId, ids), eq(schema.setLogs.isMakeup, false)))
-      .groupBy(schema.setLogs.sessionId, schema.setLogs.exerciseKey),
-    db().select().from(schema.exerciseSwaps).where(inArray(schema.exerciseSwaps.sessionId, ids)),
-  ]);
-  return withPlan.map((r) => {
-    const back = new Map(swaps.filter((s) => s.sessionId === r.id).map((s) => [s.toKey, s.fromKey]));
-    const logged: Record<string, number> = {};
-    for (const c of counts.filter((c) => c.sessionId === r.id)) {
-      const key = back.get(c.exerciseKey) ?? c.exerciseKey;
-      logged[key] = (logged[key] ?? 0) + Number(c.n);
-    }
-    return { date: r.date, plan: r.planJson as SessionPlan, logged };
-  });
-}
-
-/** Past sessions per exercise key (oldest first), from finished/partial or in-progress sessions. */
-export async function exerciseHistory(keys: string[], excludeSessionId: number | null = null): Promise<Record<string, PastSession[]>> {
-  const out: Record<string, PastSession[]> = Object.fromEntries(keys.map((k) => [k, []]));
-  if (keys.length === 0) return out;
-  const rows = await db()
-    .select({
-      sessionId: schema.setLogs.sessionId,
-      exerciseKey: schema.setLogs.exerciseKey,
-      setIndex: schema.setLogs.setIndex,
-      weightLb: schema.setLogs.weightLb,
-      reps: schema.setLogs.reps,
-      rir: schema.setLogs.rir,
-      isMakeup: schema.setLogs.isMakeup,
-      date: schema.sessions.date,
-    })
-    .from(schema.setLogs)
-    .innerJoin(schema.sessions, eq(schema.setLogs.sessionId, schema.sessions.id))
-    .where(inArray(schema.setLogs.exerciseKey, keys))
-    .orderBy(asc(schema.sessions.date), asc(schema.setLogs.sessionId), asc(schema.setLogs.setIndex));
-  const bySession = new Map<string, PastSession>();
-  for (const r of rows) {
-    if (excludeSessionId != null && r.sessionId === excludeSessionId) continue;
-    const id = `${r.exerciseKey}:${r.sessionId}`;
-    let s = bySession.get(id);
-    if (!s) {
-      s = { date: r.date, sets: [] };
-      bySession.set(id, s);
-      out[r.exerciseKey].push(s);
-    }
-    if (!r.isMakeup) s.sets.push({ weightLb: r.weightLb, reps: r.reps, rir: r.rir });
-  }
-  return out;
-}
+export { exerciseHistory, finishedHistory } from "@/db/queries";
 
 // ---------- photos ----------
 

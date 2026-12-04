@@ -1,15 +1,17 @@
-import { Bed, Camera, CheckCheck, Dumbbell, HeartPulse, Skull, Timer, TriangleAlert } from "lucide-react";
+import { Bed, Camera, CheckCheck, Dumbbell, Skull, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { Alert, Badge, Card, PageHeader, Rule, Screen, Why } from "@/components/ui";
 import { resolveSession } from "@/engine/queue";
 import { resolvePlanDay } from "@/engine/today";
 import { COPY } from "@/lib/copy";
 import { formatLevel, formatPrescription, formatRest } from "@/lib/format";
-import { formatClock, formatShort, isIsoDate, planDate } from "@/lib/time";
-import { baseline, exercises, portionLevels, sessionTemplates } from "@/plan";
+import { formatClock, formatShort, formatTime, isIsoDate, planDate } from "@/lib/time";
+import { baseline, exercises, mealSlots, portionLevels, sessionTemplates } from "@/plan";
 import { getTodayData } from "@/server/today";
 import { BeginButton } from "./_today/BeginButton";
+import { CardioCard, RecoveryChecks } from "./_today/CardioRecovery";
 import { DayPanel, type DayState } from "./_today/DayPanel";
+import { MealPlanner } from "./_today/MealPlanner";
 import { StartDay1 } from "./_today/StartDay1";
 import { WeighIn } from "./_today/WeighIn";
 
@@ -59,6 +61,17 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   if (plan?.exercises.some((e) => e.makeupSets > 0)) changes.push("Make-up sets added for work you missed last time (max +2 per muscle).");
   if (data.recovery.reduce) changes.push(`${data.recovery.reason} ${data.recovery.text}`);
 
+  const firstMeal = [...data.meals].filter((m) => m.slot !== "morning").sort((a, b) => a.eatenAt - b.eatenAt)[0];
+  const dayType: "training" | "rest" | "dj" =
+    log?.dayType === "dj" ? "dj" : plan || data.existing ? "training" : "rest";
+  const c = day.schedule.cardio;
+  const cardioRec =
+    c.kind === "stairmaster"
+      ? { text: `Stairmaster ${c.minutes} min, level 7 to 8`, type: "stairmaster" as const, minutes: c.minutes ?? 20 }
+      : c.kind === "incline_walk_or_steps"
+        ? { text: "Incline walk 30 to 40 min OR 8k steps outside", type: "incline_walk" as const, minutes: 35 }
+        : null;
+
   const preStartSession = day.status === "pre_start" ? resolveSession(start, start, []).serve : null;
 
   return (
@@ -94,7 +107,15 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
         </Link>
       )}
 
-      {hasBaseline && <WeighIn date={date} current={data.weighIn} last={data.lastWeighIn?.weightLb ?? null} />}
+      {hasBaseline && (
+        <WeighIn
+          date={date}
+          readings={data.weighIns}
+          last={data.lastWeighIn?.weightLb ?? null}
+          firstMealAt={firstMeal?.eatenAt ?? null}
+          firstMealName={firstMeal ? (mealSlots.find((m) => m.key === firstMeal.slot)?.name ?? "a meal") : null}
+        />
+      )}
 
       {changes.length > 0 && (
         <Card title="Changed today" icon={TriangleAlert} tone="blood">
@@ -119,11 +140,19 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
           }
         >
           {data.existing.lateStart && <Alert>Late session. Protect bedtime.</Alert>}
+          {data.existing.startedAt && (
+            <p className="num text-sm text-ash">
+              Started {formatTime(data.existing.startedAt)}
+              {data.existing.endedAt
+                ? `, ended ${formatTime(data.existing.endedAt)} (${Math.round((data.existing.endedAt - data.existing.startedAt) / 60000)} min)`
+                : ". End it from the workout screen."}
+            </p>
+          )}
           <Link
             href={`/workout/${data.existing.id}`}
             className="slam head mt-3 flex min-h-16 w-full items-center justify-center border-2 border-blood bg-blood text-[24px] text-bone shadow-[4px_4px_0_#000]"
           >
-            {data.existing.status === "planned" ? "Resume" : "Review"}
+            {data.existing.status === "planned" ? "Resume workout" : "Review or edit"}
           </Link>
         </Card>
       ) : plan ? (
@@ -195,46 +224,72 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
       )}
 
       {data.dbStatus === "ok" && (
-        <DayPanel
+        <MealPlanner
           date={date}
-          initial={dayState}
-          meals={day.meals}
-          dayOfWeek={day.isSunday ? "sun" : day.isFriday ? "fri" : day.isSaturday ? "sat" : "other"}
-          stepTarget={data.settings.step_target}
-          refreshOnRecovery={!data.existing}
-          levelSummary={data.level.dietBreak ? "Diet break week: Level +1 plus extra starch." : levelDef.summary}
-          levelBadge={<Badge tone={data.level.level === 0 ? "default" : "blood"}>{levelDef.name}</Badge>}
-          why={
-            data.level.reason ? (
-              <Why label="Why this level">
-                <p>{data.level.reason}</p>
-              </Why>
-            ) : null
+          initialMeals={data.meals}
+          adjusted={day.meals}
+          level={data.level.level}
+          dayType={dayType}
+          workout={
+            dayType === "training"
+              ? {
+                  startedAt: data.workoutTimes?.startedAt ?? null,
+                  endedAt: data.workoutTimes?.endedAt ?? null,
+                  plannedTime: day.schedule.timing === "morning" ? "10:00" : data.settings.weekday_gym_time,
+                  minutes: (sessionTemplates[(plan?.templateKey ?? q?.serve)!]?.minutes ?? 60) + (day.schedule.cardio.minutes ?? 0),
+                }
+              : null
+          }
+          bedtime={data.settings.lights_out}
+          proteinTarget={data.settings.protein_target_g}
+          header={
+            <div className="flex flex-col items-end">
+              <Badge tone={data.level.level === 0 ? "default" : "blood"}>{levelDef.name}</Badge>
+            </div>
           }
         />
       )}
+      {data.dbStatus === "ok" && (
+        <div className="-mt-3 px-1">
+          <p className="text-sm text-ash">{data.level.dietBreak ? "Diet break week: Level +1 plus extra starch." : levelDef.summary}</p>
+          {data.level.reason && (
+            <Why label="Why this level">
+              <p>{data.level.reason}</p>
+            </Why>
+          )}
+        </div>
+      )}
 
-      {/* Recovery protocol */}
-      <Card title={day.recovery.title} icon={HeartPulse}>
-        <ul className="space-y-1 text-bone">
-          {day.recovery.steps.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-          {data.recovery.reduce && <li className="border-l-4 border-blood pl-3">Reduced day: skip the cold plunge.</li>}
-        </ul>
-        <Link
-          href="/timer"
-          className="slam head mt-3 flex min-h-14 items-center justify-center gap-2 border-2 border-edge bg-slab-2 text-xl text-bone"
-        >
-          <Timer size={22} strokeWidth={2.5} aria-hidden /> Timer
-        </Link>
-        {log?.saunaMin || log?.plungeMin ? (
-          <p className="num mt-2 text-sm text-ash">
-            Logged: sauna {log?.saunaMin ?? 0} min, plunge {log?.plungeMin ?? 0} min
-            {log?.contrastRounds ? `, ${log.contrastRounds} rounds` : ""}
-          </p>
-        ) : null}
-      </Card>
+      {data.dbStatus === "ok" && cardioRec && (
+        <CardioCard date={date} rec={cardioRec} initial={data.cardio} />
+      )}
+
+      {data.dbStatus === "ok" && (
+        <DayPanel
+          date={date}
+          initial={dayState}
+          dayOfWeek={day.isSunday ? "sun" : day.isFriday ? "fri" : day.isSaturday ? "sat" : "other"}
+          stepTarget={data.settings.step_target}
+          refreshOnRecovery={!data.existing}
+        />
+      )}
+
+      {data.dbStatus === "ok" && (
+        <RecoveryChecks
+          date={date}
+          title={day.recovery.title}
+          steps={day.recovery.steps}
+          liftDay={day.schedule.kind === "lift"}
+          workoutEndedAt={data.workoutTimes?.endedAt ?? null}
+          reduce={data.recovery.reduce}
+          initial={{
+            saunaDone: log?.saunaDone ?? false,
+            saunaMin: log?.saunaMin ?? null,
+            plungeDone: log?.plungeDone ?? false,
+            plungeMin: log?.plungeMin ?? null,
+          }}
+        />
+      )}
 
       <Rule kind="slash" />
 

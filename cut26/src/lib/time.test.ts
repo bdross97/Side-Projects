@@ -60,3 +60,19 @@ test("isIsoDate rejects junk", () => {
   assert.equal(isIsoDate("12/01/2026"), false);
   assert.equal(isIsoDate(undefined), false);
 });
+
+import { bedtimeEpoch, formatTime, planDayBounds, zonedEpoch } from "./time";
+
+test("zonedEpoch: Denver wall time to instant, both sides of DST", () => {
+  assert.equal(new Date(zonedEpoch("2026-12-03", "15:00")).toISOString(), "2026-12-03T22:00:00.000Z");
+  assert.equal(new Date(zonedEpoch("2027-03-20", "15:00")).toISOString(), "2027-03-20T21:00:00.000Z");
+  assert.equal(formatTime(zonedEpoch("2026-12-03", "20:20")), "8:20 p.m.");
+});
+
+test("plan day runs 4 a.m. to 4 a.m.; 2 a.m. belongs to the previous day", () => {
+  const [s, e] = planDayBounds("2026-12-04");
+  const twoAm = zonedEpoch("2026-12-05", "02:00");
+  assert.ok(twoAm >= s && twoAm < e);
+  assert.equal(bedtimeEpoch("2026-12-04", "23:30"), zonedEpoch("2026-12-04", "23:30"));
+  assert.equal(bedtimeEpoch("2026-12-04", "00:30"), zonedEpoch("2026-12-05", "00:30"));
+});
