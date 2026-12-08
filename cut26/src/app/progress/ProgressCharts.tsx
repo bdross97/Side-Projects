@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   Area,
@@ -146,7 +147,17 @@ export function ProgressCharts({ data }: { data: ProgressData }) {
         )}
       </Panel>
 
-      <Panel title="Waist" right={data.startWaist != null && <span className="num text-sm text-ash">start {data.startWaist}</span>}>
+      <Panel
+        title="Waist"
+        right={
+          <span className="flex items-center gap-3">
+            {data.startWaist != null && <span className="num text-sm text-ash">start {data.startWaist}</span>}
+            <Link href="/tape" className="head flex min-h-12 items-center border-2 border-edge bg-slab-2 px-3 text-base text-bone">
+              Log tape
+            </Link>
+          </span>
+        }
+      >
         {data.waist.length === 0 ? (
           <Empty>No measurements yet.</Empty>
         ) : (

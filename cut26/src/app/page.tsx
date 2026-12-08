@@ -291,6 +291,13 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
         />
       )}
 
+      {data.dbStatus === "ok" && hasBaseline && !day.isSunday && (
+        <Link href="/tape" className="flex min-h-12 items-center justify-between border-2 border-edge bg-slab-2 px-4 text-bone">
+          <span className="head text-lg">Log waist</span>
+          <span className="text-sm text-ash">Optional, any day</span>
+        </Link>
+      )}
+
       <Rule kind="slash" />
 
       <Card title="Bedtime" icon={Bed}>
