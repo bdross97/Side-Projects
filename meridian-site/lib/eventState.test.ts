@@ -63,6 +63,7 @@ describe("listings with the real event list", () => {
       "sundays-best-2026-12-05",
       "apres-2026-12-12",
       "varley-2026-12-19",
+      "new-years-day-2027-01-01",
       "mother-2027-01-08",
       "apres-2027-01-30",
       "apres-2027-03-20",
@@ -76,7 +77,7 @@ describe("listings with the real event list", () => {
     expect(getUpcoming(events, now).map((e) => e.id)).toEqual(["apres-2027-03-20"]);
     const groups = getPastShowsByYear(events, now);
     expect(groups.map((g) => g.year)).toEqual(["2027", "2026"]);
-    expect(groups[0].events.map((e) => e.id)).toEqual(["apres-2027-01-30", "mother-2027-01-08"]);
+    expect(groups[0].events.map((e) => e.id)).toEqual(["apres-2027-01-30", "mother-2027-01-08", "new-years-day-2027-01-01"]);
     expect(groups.flatMap((g) => g.events)).toHaveLength(events.length - 1);
   });
 });

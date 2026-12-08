@@ -49,6 +49,17 @@ export const events: EventItem[] = [
     poster: poster("poster-varley-dec-19", "miracle at varley", "2026-12-19", 1200, 1500),
   },
   {
+    id: "new-years-day-2027-01-01",
+    title: "new years day with desert rave fam",
+    venue: "boomerangs downtown",
+    city: "salt lake city",
+    date: "2027-01-01",
+    timeLabel: "doors 7pm", // the poster gives doors only, no set times
+    with: "killsafe, gurgs, pazos, squigglesticks, jevps", // the downstairs lineup
+    link: "https://desertravefam.com",
+    poster: poster("poster-new-years-day-2027", "new years day with desert rave fam", "2027-01-01", 1190, 1536),
+  },
+  {
     id: "mother-2027-01-08",
     title: "meridian @ mother",
     venue: "mother cafe & bar", // FROM_POSTER_CONFIRM
