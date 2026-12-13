@@ -38,6 +38,7 @@ export const team: TeamMember[] = [
     name: "Dylan Bleggi",
     role: "Multi-Media and Video",
     bio: "BIO_HERE",
-    instagram: "DYLAN_INSTAGRAM_URL_HERE",
+    photoSrc: "/images/team/dylan-bleggi-bw.jpg",
+    instagram: "https://www.instagram.com/imbleggi/",
   },
 ];

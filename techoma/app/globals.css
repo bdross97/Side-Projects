@@ -106,3 +106,13 @@ body {
   -webkit-mask-image: linear-gradient(to bottom, #000 67%, transparent 100%);
           mask-image: linear-gradient(to bottom, #000 67%, transparent 100%);
 }
+
+/* Touch devices have no hover state, so a `group-hover:`-only reveal
+   (roster cards, the crew page's photo cards) would otherwise stay
+   permanently hidden there — show it plainly instead. */
+@media (hover: none) {
+  .roster-name-reveal {
+    opacity: 1;
+    letter-spacing: 0.02em;
+  }
+}

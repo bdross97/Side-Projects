@@ -9,7 +9,10 @@ import type { RosterDJ } from "@/content/roster";
  * instead of just the photo underneath it. The difference here is that
  * reveal is hover-gated instead of playing once — the handle below stays
  * visible at all times. The whole card is one link, so the photo and the
- * handle both open Instagram.
+ * handle both open Instagram. Touch devices have no hover state, so the
+ * `group-hover:` reveal would otherwise stay permanently hidden there —
+ * `.roster-name-reveal` (globals.css) forces it visible under
+ * `@media (hover: none)`.
  */
 export function RosterCard({ dj }: { dj: RosterDJ }) {
   return (
@@ -35,7 +38,7 @@ export function RosterCard({ dj }: { dj: RosterDJ }) {
         </div>
         <div className="absolute inset-x-0 bottom-0 flex justify-center pb-10">
           <span
-            className="font-display text-3xl uppercase tracking-[0.4em] text-white opacity-0
+            className="roster-name-reveal font-display text-3xl uppercase tracking-[0.4em] text-white opacity-0
               transition-all duration-700 ease-out
               group-hover:tracking-[0.02em] group-hover:opacity-100 md:text-4xl"
           >
