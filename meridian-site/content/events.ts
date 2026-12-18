@@ -60,15 +60,16 @@ export const events: EventItem[] = [
     poster: poster("poster-new-years-day-2027", "new years day with desert rave fam", "2027-01-01", 1190, 1536),
   },
   {
-    id: "mother-2027-01-08",
+    // moved from jan 8; venue, time and date checked against the new poster (02.06.27)
+    id: "mother-2027-02-06",
     title: "meridian @ mother",
-    venue: "mother cafe & bar", // FROM_POSTER_CONFIRM
+    venue: "mother cafe & bar",
     city: "salt lake city",
-    date: "2027-01-08",
-    timeLabel: "9pm to 1am", // FROM_POSTER_CONFIRM
+    date: "2027-02-06",
+    timeLabel: "9pm to 1am",
     with: "kush",
     withLabel: "support by",
-    poster: poster("poster-mother-jan-2027", "meridian @ mother", "2027-01-08", 1080, 1440, true),
+    poster: poster("poster-mother-feb-2027", "meridian @ mother", "2027-02-06", 1080, 1440, true),
   },
 
   {

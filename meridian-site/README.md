@@ -213,8 +213,6 @@ Never `git add -A` or `git add .` from the repo root. `meridian-site/.gitignore`
 
 | event | field | value from poster |
 |---|---|---|
-| mother-2027-01-08 | venue | mother cafe & bar |
-| mother-2027-01-08 | timeLabel | 9pm to 1am |
 | mother-2026-11-05 | venue | mother cafe & bar |
 | mother-2026-11-13 | date | 2026-11-13 (poster: 11.13.26) |
 | mother-2026-11-13 | venue | mother cafe & bar |
@@ -228,7 +226,7 @@ Never `git add -A` or `git add .` from the repo root. `meridian-site/.gitignore`
 
 ### Mismatches (your value kept)
 
-- **meridian @ mother, january**: now jan 8 2027, matching the poster (01.08.27). Id `mother-2027-01-08`.
+- **meridian @ mother**: moved from jan 8 to feb 6 2027 with a new poster (02.06.27). Id `mother-2027-02-06`.
 - **techoma title**: you gave "techoma". The poster reads "the techoma x drift" (debut pop-up). Kept "techoma".
 
 ### POSTER_CONFIRM

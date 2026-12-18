@@ -64,20 +64,20 @@ describe("listings with the real event list", () => {
       "apres-2026-12-12",
       "varley-2026-12-19",
       "new-years-day-2027-01-01",
-      "mother-2027-01-08",
       "apres-2027-01-30",
+      "mother-2027-02-06",
       "apres-2027-03-20",
     ]);
     const past = getPastShowsByYear(events, now).flatMap((g) => g.events.map((e) => e.id));
     expect(past[0]).toBe("varley-2026-11-27");
   });
 
-  it("on 2027-02-01: only march is upcoming, january shows on /past-shows", () => {
+  it("on 2027-02-01: february and march are upcoming, january shows on /past-shows", () => {
     const now = at("2027-02-01T19:00:00Z");
-    expect(getUpcoming(events, now).map((e) => e.id)).toEqual(["apres-2027-03-20"]);
+    expect(getUpcoming(events, now).map((e) => e.id)).toEqual(["mother-2027-02-06", "apres-2027-03-20"]);
     const groups = getPastShowsByYear(events, now);
     expect(groups.map((g) => g.year)).toEqual(["2027", "2026"]);
-    expect(groups[0].events.map((e) => e.id)).toEqual(["apres-2027-01-30", "mother-2027-01-08", "new-years-day-2027-01-01"]);
-    expect(groups.flatMap((g) => g.events)).toHaveLength(events.length - 1);
+    expect(groups[0].events.map((e) => e.id)).toEqual(["apres-2027-01-30", "new-years-day-2027-01-01"]);
+    expect(groups.flatMap((g) => g.events)).toHaveLength(events.length - 2);
   });
 });
