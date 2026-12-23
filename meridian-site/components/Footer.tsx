@@ -15,7 +15,7 @@ export function Footer() {
         </Link>
         <nav aria-label="footer">
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm sm:justify-center">
-            {site.nav.map((item) => (
+            {[...site.nav, ...site.footerNav].map((item) => (
               <li key={item.href}>
                 <Link href={item.href} className="line-sweep text-ink/80 hover:text-ink">
                   {item.label}

@@ -25,6 +25,8 @@ export const site = {
     { label: "gallery", href: "/gallery/" },
     { label: "contact", href: "/contact/" },
   ],
+  // Footer only, after the main links. Pages not worth a header tab.
+  footerNav: [{ label: "asset pack", href: "/asset-pack/" }],
 
   social: [
     { label: "instagram", icon: "instagram", href: "https://www.instagram.com/meridian.ut/" },
@@ -207,6 +209,14 @@ export const site = {
   pastShows: {
     title: "past shows",
     empty: "nothing here yet.",
+  },
+
+  assetPack: {
+    title: "asset pack",
+    intro: "logos and press photos for promoters and event pages. free to use for promoting meridian shows.",
+    downloadAllLabel: "download everything",
+    downloadLabel: "download",
+    contactNote: "need something else, like a bio or a different size?",
   },
 
   gallery: {
