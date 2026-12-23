@@ -7,6 +7,8 @@
 // focal is the CSS object-position of the subject, used where a photo gets
 // cropped. The lightbox always shows the full photo.
 // treatment: "inverted" displays the item color-inverted (CSS invert filter).
+// set: shots of the same subject taken in a row; the bio collage picks one
+// per set at most, so it never shows what looks like the same photo twice.
 
 import type { ImageItem } from "./types";
 
@@ -37,6 +39,7 @@ export const gallery: ImageItem[] = [
     height: 3386,
     alt: "a close-up of pink spotted lilies with long stamens",
     focal: "50% 50%",
+    set: "lily",
   },
   {
     kind: "image",
@@ -46,6 +49,7 @@ export const gallery: ImageItem[] = [
     height: 4032,
     alt: "a single pink and white plume flower against trees and sky",
     focal: "50% 50%",
+    set: "plume",
   },
   {
     kind: "image",
@@ -101,6 +105,7 @@ export const gallery: ImageItem[] = [
     alt: "a crowd dancing in a warm-lit room while a dj plays at a controller",
     focal: "50% 50%",
     strip: false,
+    set: "crowd",
   },
   {
     kind: "image",
@@ -110,6 +115,7 @@ export const gallery: ImageItem[] = [
     height: 1350,
     alt: "orange and pink eroded hillsides dotted with pine trees under a clear blue sky",
     focal: "50% 60%",
+    set: "bryce",
   },
   {
     kind: "image",
@@ -146,6 +152,7 @@ export const gallery: ImageItem[] = [
     height: 4032,
     alt: "a pink plume flower among purple blooms",
     focal: "50% 40%",
+    set: "plume",
   },
   {
     kind: "image",
@@ -200,6 +207,7 @@ export const gallery: ImageItem[] = [
     height: 4032,
     alt: "a shrub with small red berries and green leaves against a blue sky",
     focal: "50% 50%",
+    set: "berries",
   },
   {
     kind: "image",
@@ -263,6 +271,7 @@ export const gallery: ImageItem[] = [
     height: 2687,
     alt: "a soft focus close-up of pink spotted lily petals with green centers",
     focal: "50% 50%",
+    set: "lily",
   },
   {
     kind: "image",
@@ -281,6 +290,7 @@ export const gallery: ImageItem[] = [
     height: 4032,
     alt: "pink plume flowers in a garden bed",
     focal: "50% 45%",
+    set: "plume",
   },
   {
     kind: "image",
@@ -291,6 +301,7 @@ export const gallery: ImageItem[] = [
     alt: "a dj at a controller in a crowded room lit red and gold",
     focal: "45% 55%",
     strip: false,
+    set: "crowd",
   },
   {
     kind: "image",
@@ -300,6 +311,7 @@ export const gallery: ImageItem[] = [
     height: 1350,
     alt: "an amphitheater of orange rock spires under a blue sky, seen from a rocky overlook",
     focal: "40% 65%",
+    set: "bryce",
   },
   {
     kind: "image",
@@ -372,6 +384,7 @@ export const gallery: ImageItem[] = [
     height: 4032,
     alt: "red berries on a leafy green branch",
     focal: "50% 50%",
+    set: "berries",
   },
   {
     kind: "image",

@@ -13,6 +13,8 @@ export type ImageItem = {
   treatment?: Treatment;
   /** gallery only: false keeps it out of the home photo strip */
   strip?: boolean;
+  /** gallery only: shots of the same subject share a name, so the bio collage shows one at most */
+  set?: string;
 };
 
 export type VideoItem = {

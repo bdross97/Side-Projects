@@ -7,6 +7,7 @@ import { Reveal } from "@/components/Reveal";
 import { gallery } from "@/content/gallery";
 import { site } from "@/content/site";
 import type { ImageItem } from "@/content/types";
+import { pickPhotos } from "@/lib/pickPhotos";
 
 // Where each photo sits on the portrait, its size, and scroll drift.
 // Phone offsets stay small so nothing pokes past the screen edge.
@@ -20,15 +21,6 @@ const SPOTS = {
 // Any gallery photo except the home hero, so the bio never repeats it.
 const POOL = gallery.filter((g) => g.src !== site.hero.image.src);
 
-function pick(count: number): ImageItem[] {
-  const pool = [...POOL];
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool.slice(0, count);
-}
-
 /**
  * The small photos around the bio portrait. The static HTML has the ones set
  * in content/site.ts (also the no-JS fallback); each visit then swaps in a
@@ -40,7 +32,7 @@ export function BioCollage() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- random on the client only, after hydration
-    setPicks(pick(collage.length));
+    setPicks(pickPhotos(POOL, collage.length));
   }, [collage.length]);
 
   return collage.map(({ spot, image }, i) => {
