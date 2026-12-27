@@ -54,7 +54,7 @@ export const events: EventItem[] = [
     venue: "boomerangs downtown",
     city: "salt lake city",
     date: "2027-01-01",
-    timeLabel: "doors 7pm", // the poster gives doors only, no set times
+    timeLabel: "9:30pm to 10:30pm", // meridian's set (doors at 7)
     with: "killsafe, gurgs, pazos, squigglesticks, jevps", // the downstairs lineup
     link: "https://desertravefam.com",
     poster: poster("poster-new-years-day-2027", "new years day with desert rave fam", "2027-01-01", 1190, 1536),
