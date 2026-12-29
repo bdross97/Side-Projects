@@ -1,4 +1,4 @@
-import { CalendarDays, Dumbbell, Flame, Layers, ListChecks, Swords, Trophy, Utensils } from "lucide-react";
+import { CalendarDays, ChefHat, Dumbbell, Flame, Layers, ListChecks, Swords, Trophy, Utensils } from "lucide-react";
 import { Badge, Card, PageHeader, Rule, Screen, Why } from "@/components/ui";
 import { COPY } from "@/lib/copy";
 import { formatPrescription, formatProtein, formatRest } from "@/lib/format";
@@ -12,6 +12,7 @@ import {
   exercises,
   mealSlots,
   portionLevels,
+  recipes,
   sauna,
   sessionQueue,
   sessionTemplates,
@@ -121,7 +122,7 @@ export default function PlanPage() {
             </p>
             {slot.options
               .filter((o, i, arr) => arr.findIndex((x) => x.key === o.key) === i)
-              .filter((o) => slot.key !== "meal2" || !["eggs_on_daves", "protein_cereal"].includes(o.key))
+              .filter((o) => slot.key !== "meal2" || !["eggs_on_daves", "protein_cereal", "protein_pancakes"].includes(o.key))
               .map((o) => (
                 <div key={o.key} className="mt-2 text-sm">
                   <p className="font-semibold text-bone">
@@ -133,6 +134,7 @@ export default function PlanPage() {
                     {o.starchChoices && `. Plus ONE: ${o.starchChoices.join(", or ")}`}
                   </p>
                   <p className="text-ash">{o.note}</p>
+                  {o.addOn && <p className="text-ash">Optional: {o.addOn.label} (+{o.addOn.proteinG} g).</p>}
                 </div>
               ))}
             {slot.optionsNote && <p className="mt-2 text-sm text-ash">{slot.optionsNote}</p>}
@@ -155,10 +157,32 @@ export default function PlanPage() {
       <Card title="Sunday prep" icon={ListChecks} right={<span className="num text-sm text-ash">{sundayPrep.minutes[0]} to {sundayPrep.minutes[1]} min</span>}>
         <ul className="list-[square] marker:text-blood space-y-1 pl-5 text-sm text-bone">
           {sundayPrep.items.map((i) => (
-            <li key={i.key}>{i.text}</li>
+            <li key={i.key}>
+              {i.text}
+              {i.optional && <span className="text-ash"> (optional)</span>}
+            </li>
           ))}
         </ul>
       </Card>
+
+      {recipes.map((r) => (
+        <Card key={r.key} title={r.name} icon={ChefHat}>
+          <p className="text-sm text-bone">{r.yield}</p>
+          <p className="num text-sm text-ash">{r.perServing}</p>
+          <p className="head mt-3 text-lg text-ash">Ingredients</p>
+          <ul className="list-[square] space-y-1 pl-5 text-sm text-bone marker:text-blood">
+            {r.ingredients.map((i) => (
+              <li key={i}>{i}</li>
+            ))}
+          </ul>
+          <p className="head mt-3 text-lg text-ash">Steps</p>
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-bone marker:text-ash">
+            {r.steps.map((st) => (
+              <li key={st}>{st}</li>
+            ))}
+          </ol>
+        </Card>
+      ))}
 
       <Card title="Weekend rules" icon={Swords}>
         <div className="space-y-3 text-sm text-bone">

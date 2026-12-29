@@ -119,7 +119,7 @@ test("shake: under 25 g remaining means skip it", () => {
   );
   assert.equal(r.remaining, 15);
   assert.equal(r.bedtimeShake?.recommend, false);
-  assert.match(r.bedtimeShake!.reason, /Skip the shake/);
+  assert.match(r.bedtimeShake!.reason, /Not needed today\. You're at 175 g of 190 g\./);
   assert.equal(slot(r, "evening_snack").option?.key, "apple_pb");
 });
 
@@ -236,4 +236,39 @@ test("milk is still fine 30 min before bed when solids aren't", () => {
   );
   assert.equal(slot(r, "evening_snack").status, "upcoming");
   assert.equal(slot(r, "evening_snack").option?.liquid, true);
+});
+
+test("protein pancakes: 57 g breakfast puts the day within 25 g, shake not needed", () => {
+  const r = planDay(
+    input({
+      now: T("20:00"),
+      meals: [
+        meal("meal1", "protein_pancakes", "09:00"),
+        meal("meal2", "prep_bowl", "12:30"),
+        meal("post_workout", "shake_fruit", "16:20"),
+        meal("dinner", "protein_veg_starch", "19:00"),
+      ],
+    }),
+  );
+  assert.equal(r.consumed, 187);
+  assert.equal(r.remaining, 3);
+  assert.equal(r.bedtimeShake?.recommend, false);
+  assert.match(r.bedtimeShake!.reason, /^Not needed today\./);
+  const snack = slot(r, "evening_snack");
+  assert.notEqual(snack.option?.key, "fairlife_shake");
+  assert.match(snack.reason!, /Not needed today/);
+});
+
+test("pancake snack at Level -1 still logs and shows as eaten", () => {
+  const r = planDay(
+    input({
+      now: T("21:30"),
+      level: -1,
+      meals: [meal("dinner", "protein_veg_starch", "19:00"), meal("evening_snack", "protein_pancakes", "21:00")],
+    }),
+  );
+  const snack = slot(r, "evening_snack");
+  assert.equal(snack.status, "eaten");
+  assert.equal(snack.eaten?.proteinG, 28);
+  assert.equal(snack.option?.name, "Protein pancakes, 2 pancakes");
 });

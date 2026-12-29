@@ -242,6 +242,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
           }
           bedtime={data.settings.lights_out}
           proteinTarget={data.settings.protein_target_g}
+          pancakeStock={data.settings.pancake_stock}
           header={
             <div className="flex flex-col items-end">
               <Badge tone={data.level.level === 0 ? "default" : "blood"}>{levelDef.name}</Badge>

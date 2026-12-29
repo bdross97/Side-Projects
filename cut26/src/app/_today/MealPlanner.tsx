@@ -3,11 +3,12 @@
 import { Bed, Check, Dumbbell, Utensils } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { planDay, slotPlans, type LoggedMeal, type MealChoice, type ScheduledSlot } from "@/engine/daySchedule";
+import { nextPancakeStock, stockLabel } from "@/engine/pancakes";
 import type { AdjustedSlot } from "@/engine/portions";
 import { send } from "@/lib/offline";
 import { bedtimeEpoch, epochForPlanTime, formatTime, hhmmOf, planDayBounds, zonedEpoch } from "@/lib/time";
 import { mealSlots, unlimitedFoods } from "@/plan/meals";
-import type { PortionLevel } from "@/plan/types";
+import type { MealOption, PortionLevel } from "@/plan/types";
 
 const nowMs = () => Date.now();
 
@@ -43,6 +44,7 @@ export function MealPlanner({
   workout,
   bedtime,
   proteinTarget,
+  pancakeStock,
   header,
 }: {
   date: string;
@@ -53,12 +55,20 @@ export function MealPlanner({
   workout: { startedAt: number | null; endedAt: number | null; plannedTime: string | null; minutes: number } | null;
   bedtime: string;
   proteinTarget: number;
+  pancakeStock: number;
   header: ReactNode;
 }) {
   const [meals, setMeals] = useState<MealRow[]>(initialMeals);
   const [now, setNow] = useState(nowMs);
   const [note, setNote] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [stock, setStock] = useState(pancakeStock);
+  // A Sunday batch check refreshes the page with a new count.
+  const [stockProp, setStockProp] = useState(pancakeStock);
+  if (stockProp !== pancakeStock) {
+    setStockProp(pancakeStock);
+    setStock(pancakeStock);
+  }
 
   useEffect(() => {
     const t = setInterval(() => setNow(nowMs()), 60_000);
@@ -91,14 +101,20 @@ export function MealPlanner({
 
   async function log(slot: string, choice: { optionKey: string | null; customText: string | null; proteinG: number }) {
     const row: MealRow = { slot, ...choice, eatenAt: nowMs(), source: "tap" };
+    const prev = meals.find((m) => m.slot === slot) ?? null;
     setNow(nowMs());
     setMeals((ms) => [...ms.filter((m) => m.slot !== slot), row]);
-    const res = await send("/api/meals", "POST", { date, slot, ...choice, eatenAt: row.eatenAt, eatenAtSource: "tap" });
+    setStock((n) => nextPancakeStock(n, prev, row));
+    const res = await send<{ pancakeStock?: number }>("/api/meals", "POST", { date, slot, ...choice, eatenAt: row.eatenAt, eatenAtSource: "tap" });
+    if (res.data?.pancakeStock != null) setStock(res.data.pancakeStock);
     setNote(res.ok ? (res.queued ? "Saved offline. Syncs when you're back." : null) : (res.error ?? "Couldn't save."));
   }
   async function unlog(slot: string) {
+    const prev = meals.find((m) => m.slot === slot) ?? null;
     setMeals((ms) => ms.filter((m) => m.slot !== slot));
-    const res = await send("/api/meals", "DELETE", { date, slot });
+    setStock((n) => nextPancakeStock(n, prev, null));
+    const res = await send<{ pancakeStock?: number }>("/api/meals", "DELETE", { date, slot });
+    if (res.data?.pancakeStock != null) setStock(res.data.pancakeStock);
     if (!res.ok) setNote(res.error ?? "Couldn't save.");
   }
   async function retime(slot: string, hhmm: string) {
@@ -260,7 +276,14 @@ export function MealPlanner({
                     )}
                   </div>
                 )}
-                <Options slot={cfg.options} extra={s.option && !cfg.options.some((o) => o.key === s.option!.key) ? s.option : null} eatenKey={eaten ? (eaten.optionKey ?? "custom") : null} onPick={(c) => log(s.key, c)} />
+                <Options
+                  slot={cfg.options}
+                  full={mealSlots.find((m) => m.key === s.key)?.options ?? []}
+                  stock={stock}
+                  extra={s.option && !cfg.options.some((o) => o.key === s.option!.key) ? s.option : null}
+                  eatenKey={eaten ? (eaten.optionKey ?? "custom") : null}
+                  onPick={(c) => log(s.key, c)}
+                />
               </div>
             </li>
           );
@@ -299,17 +322,22 @@ const PROTEIN_PICKS = [
 
 function Options({
   slot,
+  full,
+  stock,
   extra,
   eatenKey,
   onPick,
 }: {
   slot: MealChoice[];
+  full: MealOption[];
+  stock: number;
   extra: MealChoice | null;
   eatenKey: string | null;
   onPick: (c: { optionKey: string | null; customText: string | null; proteinG: number }) => void;
 }) {
   const [text, setText] = useState("");
   const [g, setG] = useState(30);
+  const [addOns, setAddOns] = useState<Record<string, boolean>>({});
   const list = extra ? [extra, ...slot] : slot;
   return (
     <details className="mt-1">
@@ -319,17 +347,49 @@ function Options({
       <ul className="space-y-1">
         {list.map((o) => {
           const on = eatenKey === o.key;
+          const cfg = full.find((f) => f.key === o.key);
+          const addOn = cfg?.addOn;
+          const withAddOn = Boolean(addOn && addOns[o.key]);
+          const out = cfg?.stock != null && stock <= 0;
+          const protein = o.proteinG + (withAddOn && addOn ? addOn.proteinG : 0);
           return (
             <li key={o.key}>
               <button
                 type="button"
                 aria-pressed={on}
-                onClick={() => onPick({ optionKey: o.key, customText: null, proteinG: o.proteinG })}
-                className={`slam flex min-h-12 w-full items-center justify-between gap-2 border-2 px-3 text-left ${on ? "border-acid bg-slab-2" : "border-edge bg-slab-2"}`}
+                onClick={() =>
+                  onPick({
+                    optionKey: o.key,
+                    customText: withAddOn && addOn ? `${o.name} ${addOn.label}` : null,
+                    proteinG: protein,
+                  })
+                }
+                className={`slam flex min-h-12 w-full items-center justify-between gap-2 border-2 px-3 text-left ${on ? "border-acid bg-slab-2" : "border-edge bg-slab-2"} ${out && !on ? "opacity-50" : ""}`}
               >
                 <span className="text-bone">{o.name}</span>
-                <span className="num shrink-0 text-ash">{on ? "✓ " : ""}~{o.proteinG} g</span>
+                <span className="num shrink-0 text-ash">{on ? "✓ " : ""}~{protein} g</span>
               </button>
+              {cfg?.stock && (
+                <div className="px-1 pt-1 text-xs text-ash">
+                  <p className={out ? "head text-sm" : "num"}>{stockLabel(stock)}</p>
+                  <p>{cfg.note}</p>
+                </div>
+              )}
+              {addOn && (
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={withAddOn}
+                  onClick={() => setAddOns((a) => ({ ...a, [o.key]: !a[o.key] }))}
+                  className="flex min-h-12 w-full items-center gap-3 px-1 text-left text-sm"
+                >
+                  <span aria-hidden className={`flex h-7 w-7 shrink-0 items-center justify-center border-2 font-black ${withAddOn ? "border-acid bg-acid text-void" : "border-ash text-transparent"}`}>
+                    ✓
+                  </span>
+                  <span className="text-bone">{addOn.label}</span>
+                  <span className="num ml-auto text-ash">+{addOn.proteinG} g</span>
+                </button>
+              )}
             </li>
           );
         })}

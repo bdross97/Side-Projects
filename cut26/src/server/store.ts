@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { SessionPlan } from "@/engine/session-plan";
 import type { WeekSession } from "@/engine/queue";
+import { nextPancakeStock } from "@/engine/pancakes";
 import type { WeighIn } from "@/engine/trend";
 import { mergeSettings, settingDefaults, type SettingKey, type Settings } from "@/lib/settings";
 import { addDays, mondayOf, type IsoDate } from "@/lib/time";
@@ -116,6 +117,26 @@ export async function getMealLogs(from: IsoDate, to: IsoDate): Promise<MealLogRo
     .from(schema.mealLogs)
     .where(and(gte(schema.mealLogs.date, from), lte(schema.mealLogs.date, to)))
     .orderBy(asc(schema.mealLogs.eatenAt));
+}
+
+export async function getMeal(date: IsoDate, slot: string) {
+  const rows = await db()
+    .select()
+    .from(schema.mealLogs)
+    .where(and(eq(schema.mealLogs.date, date), eq(schema.mealLogs.slot, slot)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** Applies a meal slot change to the pancake stock. Returns the new count. */
+export async function adjustPancakeStock(
+  prev: { slot: string; optionKey: string | null } | null,
+  next: { slot: string; optionKey: string | null } | null,
+): Promise<number> {
+  const { pancake_stock } = await getSettings();
+  const stock = nextPancakeStock(pancake_stock, prev, next);
+  if (stock !== pancake_stock) await setSettings({ pancake_stock: stock });
+  return stock;
 }
 
 export async function upsertMeal(

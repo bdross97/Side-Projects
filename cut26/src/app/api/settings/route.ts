@@ -24,6 +24,7 @@ export const PATCH = route(async (req) => {
   }
   if ("protein_target_g" in b) patch.protein_target_g = Math.round(num(b.protein_target_g, "Protein target", 80, 350));
   if ("fed_offset_lb" in b) patch.fed_offset_lb = Math.round(num(b.fed_offset_lb, "Fed offset", 0, 5) * 10) / 10;
+  if ("pancake_stock" in b) patch.pancake_stock = Math.round(num(b.pancake_stock, "Pancake stock", 0, 50) * 2) / 2;
   if ("step_target" in b) patch.step_target = Math.round(num(b.step_target, "Step target", 0, 50000));
   if (Object.keys(patch).length === 0) throw new BadRequest("Nothing to save");
   await setSettings(patch);

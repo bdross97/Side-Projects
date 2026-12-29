@@ -17,6 +17,8 @@ export const settingDefaults = {
   protein_target_g: 190,
   /** Fed weigh-ins are adjusted down by this much in the trend. */
   fed_offset_lb: 1.5,
+  /** Protein pancake servings left from the weekly batch. */
+  pancake_stock: 0,
   /** null = let the engine decide. */
   portion_level_override: null as PortionLevel | null,
 };

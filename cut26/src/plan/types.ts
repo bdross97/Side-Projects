@@ -119,6 +119,12 @@ export interface MealOption {
   starchChoices?: string[];
   /** Shakes and milk: fine up to 30 min before bed. */
   liquid?: boolean;
+  /** Rough calories, for reference only. Never logged. */
+  calories?: number;
+  /** Optional extra the user can toggle on when logging. */
+  addOn?: { key: string; label: string; proteinG: number; calories: number };
+  /** Batch-cooked food: how many servings one log uses from stock. */
+  stock?: { key: "pancakes"; servings: number };
 }
 
 export interface MealSlot {

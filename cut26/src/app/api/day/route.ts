@@ -1,5 +1,9 @@
 import { BadRequest, body, date, optNum, route } from "@/server/api";
-import { upsertDay, type DayPatch } from "@/server/store";
+import { batchStock } from "@/engine/pancakes";
+import { getDayLogs, setSettings, upsertDay, type DayPatch } from "@/server/store";
+
+const batchChecked = (meals: unknown) =>
+  Boolean(((meals as Record<string, unknown> | null)?._prep as Record<string, boolean> | undefined)?.pancake_batch);
 
 const DAY_TYPES = ["normal", "restaurant", "dj", "holiday"] as const;
 
@@ -41,6 +45,15 @@ export const PATCH = route(async (req) => {
   }
   if (Object.keys(patch).length === 0) throw new BadRequest("Nothing to save");
   if (patch.waterStanleys === null) patch.waterStanleys = 0;
+  // Checking the pancake batch off (not re-saving it) resets stock to a full batch.
+  let pancakeStock: number | undefined;
+  if (patch.mealsJson && batchChecked(patch.mealsJson)) {
+    const [before] = await getDayLogs(d, d);
+    if (!batchChecked(before?.mealsJson)) {
+      pancakeStock = batchStock();
+      await setSettings({ pancake_stock: pancakeStock });
+    }
+  }
   await upsertDay(d, patch);
-  return { ok: true };
+  return { ok: true, pancakeStock };
 });

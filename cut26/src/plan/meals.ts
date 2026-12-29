@@ -30,6 +30,29 @@ const proteinCereal: MealOption = {
   note: "Measure the cereal and the PB. That's where this one leaks.",
 };
 
+const PANCAKE_NOTE = "From the weekly batch. Toaster 1 to 2 min or microwave 45 to 60 sec.";
+
+const pancakesFull: MealOption = {
+  key: "protein_pancakes",
+  name: "Protein pancakes, full stack (3 to 4)",
+  portions: ["1 serving from the batch (3 to 4 pancakes)"],
+  proteinG: 57,
+  calories: 450,
+  addOn: { key: "pb", label: "+ 1 level tbsp peanut butter", proteinG: 4, calories: 95 },
+  stock: { key: "pancakes", servings: 1 },
+  note: PANCAKE_NOTE,
+};
+
+const pancakesSnack: MealOption = {
+  key: "protein_pancakes",
+  name: "Protein pancakes, 2 pancakes",
+  portions: ["2 pancakes from the batch"],
+  proteinG: 28,
+  calories: 225,
+  stock: { key: "pancakes", servings: 0.5 },
+  note: PANCAKE_NOTE,
+};
+
 export const mealSlots: MealSlot[] = [
   {
     key: "morning",
@@ -51,7 +74,7 @@ export const mealSlots: MealSlot[] = [
     defaultTime: "09:00",
     name: "Meal 1",
     time: "9:00 a.m.",
-    options: [eggsOnDaves, proteinCereal],
+    options: [eggsOnDaves, proteinCereal, pancakesFull],
   },
   {
     key: "meal2",
@@ -86,6 +109,7 @@ export const mealSlots: MealSlot[] = [
       },
       { ...eggsOnDaves, note: "If you had cereal for Meal 1." },
       { ...proteinCereal, note: "If you had eggs for Meal 1." },
+      pancakesFull,
     ],
   },
   {
@@ -155,6 +179,7 @@ export const mealSlots: MealSlot[] = [
         proteinG: 16,
         note: "Most volume for the least damage.",
       },
+      pancakesSnack,
     ],
   },
 ];
@@ -236,5 +261,47 @@ export const sundayPrep = {
     { key: "veg", text: "Air fryer: 2 trays roasted vegetables (broccoli, peppers, zucchini, onion)." },
     { key: "eggs", text: "Hard boil 8 eggs." },
     { key: "gig_boxes", text: "Build 2 gig boxes for the weekend." },
-  ],
+    { key: "pancake_batch", text: "Protein pancake batch (about 45 min)", optional: true },
+  ] as { key: string; text: string; optional?: boolean }[],
 };
+
+/** Servings one pancake batch makes. Checking the batch off sets stock to this. */
+export const PANCAKE_BATCH_SERVINGS = 7;
+
+export interface Recipe {
+  key: string;
+  name: string;
+  yield: string;
+  perServing: string;
+  ingredients: string[];
+  steps: string[];
+}
+
+export const recipes: Recipe[] = [
+  {
+    key: "protein_pancakes",
+    name: "Protein Pancakes (Week Batch)",
+    yield: "Makes 7 servings (about 25 pancakes).",
+    perServing: "Per serving: about 450 cal, 57 g protein.",
+    ingredients: [
+      "3.5 cups rolled oats",
+      "7 large eggs",
+      "5.25 cups liquid egg whites (about 42 oz)",
+      "2.75 cups Fairlife milk",
+      "7 scoops protein powder (vanilla or unflavored, whey-casein blend best)",
+      "3.5 tsp baking powder",
+      "3.5 tsp cinnamon",
+      "0.5 tsp salt",
+    ],
+    steps: [
+      "Blend in 3 rounds (a third of everything each round) until smooth. Combine in one big bowl.",
+      "Rest 5 minutes. Add a splash of milk if it's too thick to pour.",
+      "Heat a griddle or 2 nonstick pans on medium-low with a light spray.",
+      "Pour about 1/4 cup per pancake. Cook about 2.5 min until the edges set and bubbles form.",
+      "Flip and cook about 75 sec. Pull slightly early so they don't dry out.",
+      "Cool completely in a single layer.",
+      "Portion into 7 servings: 3 in the fridge (3 to 4 days), 4 in the freezer with parchment between pancakes (up to 2 months).",
+      "Reheat: toaster 1 to 2 min, or microwave 45 to 60 sec under a damp paper towel. Move a frozen portion to the fridge the night before.",
+    ],
+  },
+];

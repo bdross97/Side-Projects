@@ -166,7 +166,7 @@ export function planDay(input: ScheduleInput): ScheduleResult {
             recommend: false,
             reason:
               remaining < R.shakeMinRemainingG
-                ? `You're at ${g(consumed)}, ${g(remaining)} short. Skip the shake.`
+                ? `Not needed today. You're at ${g(consumed)} of ${g(input.proteinTarget)}.`
                 : "Too close to bed for a shake.",
           };
   }

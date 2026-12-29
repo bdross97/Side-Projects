@@ -82,6 +82,9 @@ export function SettingsClient({ initial }: { initial: Settings }) {
         <Field label="Daily protein (g)" hint="The day planner works toward this.">
           <Stepper label="Protein target" value={s.protein_target_g} onChange={(v) => setS({ ...s, protein_target_g: Math.round(v) })} step={5} min={80} max={350} />
         </Field>
+        <Field label="Pancake stock (servings)" hint="Checking off the Sunday batch sets this to 7. Each full stack takes 1, a snack 0.5.">
+          <Stepper label="Pancake stock" value={s.pancake_stock} onChange={(v) => setS({ ...s, pancake_stock: Math.max(0, Math.round(v * 2) / 2) })} step={0.5} decimals={1} min={0} max={50} />
+        </Field>
         <Field label="Fed weigh-in offset (lb)" hint="A fed-only reading is lowered by this, at half weight, in the trend.">
           <Stepper label="Fed offset" value={s.fed_offset_lb} onChange={(v) => setS({ ...s, fed_offset_lb: Math.round(v * 10) / 10 })} step={0.5} decimals={1} min={0} max={5} />
         </Field>

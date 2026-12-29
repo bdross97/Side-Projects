@@ -1,6 +1,6 @@
 import { mealSlots } from "@/plan/meals";
 import { BadRequest, body, date, num, route, str } from "@/server/api";
-import { deleteMeal, setMealTime, upsertMeal } from "@/server/store";
+import { adjustPancakeStock, deleteMeal, getMeal, setMealTime, upsertMeal } from "@/server/store";
 
 const SLOTS = new Set(mealSlots.map((s) => s.key));
 const slotOf = (v: unknown) => {
@@ -15,14 +15,18 @@ export const POST = route(async (req) => {
   const optionKey = b.optionKey == null ? null : str(b.optionKey, "optionKey", 64);
   const customText = typeof b.customText === "string" ? b.customText.slice(0, 200) : null;
   if (!optionKey && !customText) throw new BadRequest("Pick an option or describe it");
-  await upsertMeal(date(b.date), slotOf(b.slot), {
+  const d = date(b.date);
+  const slot = slotOf(b.slot);
+  const prev = await getMeal(d, slot);
+  await upsertMeal(d, slot, {
     optionKey,
     customText,
     proteinG: num(b.proteinG, "Protein", 0, 300),
     eatenAt: new Date(b.eatenAt == null ? Date.now() : num(b.eatenAt, "eatenAt", 0, 1e14)),
     eatenAtSource: b.eatenAtSource === "manual" ? "manual" : "tap",
   });
-  return { ok: true };
+  const pancakeStock = await adjustPancakeStock(prev, { slot, optionKey });
+  return { ok: true, pancakeStock };
 });
 
 /** Correct the time: { date, slot, eatenAt }. */
@@ -35,6 +39,10 @@ export const PATCH = route(async (req) => {
 /** Uncheck: { date, slot }. */
 export const DELETE = route(async (req) => {
   const b = await body(req);
-  await deleteMeal(date(b.date), slotOf(b.slot));
-  return { ok: true };
+  const d = date(b.date);
+  const slot = slotOf(b.slot);
+  const prev = await getMeal(d, slot);
+  await deleteMeal(d, slot);
+  const pancakeStock = await adjustPancakeStock(prev, null);
+  return { ok: true, pancakeStock };
 });

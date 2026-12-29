@@ -57,9 +57,18 @@ export function DayPanel({
 
   async function patch(p: Partial<DayState>, refresh = false) {
     setS((cur) => ({ ...cur, ...p }));
-    const res = await send("/api/day", "PATCH", { date, ...p });
-    setNote(res.ok ? (res.queued ? "Saved offline. Syncs when you're back." : null) : (res.error ?? "Couldn't save."));
-    if (refresh && res.ok && !res.queued) router.refresh();
+    const res = await send<{ pancakeStock?: number }>("/api/day", "PATCH", { date, ...p });
+    const stock = res.data?.pancakeStock;
+    setNote(
+      res.ok
+        ? res.queued
+          ? "Saved offline. Syncs when you're back."
+          : stock != null
+            ? `Pancake stock set to ${stock} servings.`
+            : null
+        : (res.error ?? "Couldn't save."),
+    );
+    if ((refresh || stock != null) && res.ok && !res.queued) router.refresh();
   }
 
   const m = s.mealsJson;
@@ -154,7 +163,10 @@ export function DayPanel({
         <Panel title="Sunday prep" right={<span className="num text-sm text-ash">{sundayPrep.minutes[0]} to {sundayPrep.minutes[1]} min</span>}>
           {sundayPrep.items.map((it) => (
             <Toggle key={it.key} done={Boolean(prep[it.key])} onToggle={() => patch({ mealsJson: { ...m, _prep: { ...prep, [it.key]: !prep[it.key] } } })}>
-              <span className="text-sm">{it.text}</span>
+              <span className="text-sm">
+                {it.text}
+                {it.optional && <span className="head ml-2 border border-edge px-1 text-xs text-ash">Optional</span>}
+              </span>
             </Toggle>
           ))}
         </Panel>
